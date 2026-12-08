@@ -1044,10 +1044,13 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
        artwork.category === '18+ Sketches' ? this.adultImageAccessToken : ''
      )
      .subscribe({
-       next: () => {
+       next: response => {
          this.reviewSubmitting = false;
          this.reviewComment = '';
-         this.reviewMessage = 'Thanks! Your review was sent for approval.';
+         this.artworkReviews = [response.review, ...this.artworkReviews].slice(0, 100);
+         const imagePath = normalizeImagePath(artwork.image, artwork.category);
+         this.artworkReviewCounts[imagePath] = (this.artworkReviewCounts[imagePath] || 0) + 1;
+         this.reviewMessage = 'Thanks! Your review is now live.';
          this.cdr.detectChanges();
        },
        error: error => {

@@ -24,7 +24,7 @@ create table if not exists public.artwork_reviews (
   name text not null,
   rating smallint not null check (rating between 1 and 5),
   comment text not null check (char_length(comment) between 5 and 1000),
-  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  status text not null default 'approved' check (status in ('pending', 'approved', 'rejected')),
   created_at timestamptz not null default now()
 );
 

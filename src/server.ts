@@ -2544,7 +2544,7 @@ app.post('/api/reviews', async (req, res, next) => {
       rating,
       comment,
       createdAt: new Date().toISOString(),
-      status: 'pending'
+      status: 'approved'
     };
 
     if (supabaseEnabled) {
@@ -2573,7 +2573,14 @@ app.post('/api/reviews', async (req, res, next) => {
       await update;
     }
 
-    res.status(202).json({ ok: true });
+    res.status(201).json({ ok: true, review: {
+      id: review.id,
+      imagePath: review.imagePath,
+      name: review.name,
+      rating: review.rating,
+      comment: review.comment,
+      createdAt: review.createdAt
+    } });
   } catch (error) {
     next(error);
   }

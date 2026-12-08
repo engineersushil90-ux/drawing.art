@@ -284,8 +284,8 @@ export class DrawingsService {
     category: string,
     review: { name: string; rating: number; comment: string; website: string },
     adultAccessToken = ''
-  ): Observable<{ ok: boolean }> {
-    return this.http.post<{ ok: boolean }>(`${this.apiBaseUrl}/api/reviews`, {
+  ): Observable<{ ok: boolean; review: ArtworkReview }> {
+    return this.http.post<{ ok: boolean; review: ArtworkReview }>(`${this.apiBaseUrl}/api/reviews`, {
       image: normalizeImagePath(image, category),
       name: review.name,
       rating: review.rating,

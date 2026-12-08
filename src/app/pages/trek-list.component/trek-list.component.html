@@ -876,7 +876,7 @@
 
       <section class="approved-reviews" aria-label="Approved reviews">
         <p *ngIf="reviewsLoading" role="status">Loading reviews…</p>
-        <p *ngIf="!reviewsLoading && !artworkReviews.length">No approved reviews yet. Be the first to share feedback.</p>
+        <p *ngIf="!reviewsLoading && !artworkReviews.length">No reviews yet. Be the first to share feedback.</p>
         <article class="artwork-review" *ngFor="let review of artworkReviews">
           <div class="review-heading">
             <strong>{{ review.name }}</strong>
@@ -930,10 +930,10 @@
             autocomplete="off"
           />
         </label>
-        <p class="review-notice">Reviews are shown after moderation. Please keep feedback respectful.</p>
+        <p class="review-notice">Your review appears here right away. Please keep feedback respectful.</p>
         <p class="review-message" role="status" *ngIf="reviewMessage">{{ reviewMessage }}</p>
         <button type="submit" [disabled]="reviewSubmitting || reviewComment.trim().length < 5">
-          {{ reviewSubmitting ? 'Submitting…' : 'Submit for review' }}
+          {{ reviewSubmitting ? 'Submitting…' : 'Post review' }}
         </button>
       </form>
     </section>
