@@ -31,6 +31,8 @@ export interface DailyActivityResponse {
   date: string;
   likes: number;
   visits: number;
+  comments?: number;
+  commentsByImage?: Record<string, number>;
   likesByImage?: Record<string, number>;
 }
 

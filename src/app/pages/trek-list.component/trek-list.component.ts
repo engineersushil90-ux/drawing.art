@@ -135,7 +135,9 @@ export class DrawingArtComponent implements OnInit, OnDestroy, AfterViewChecked 
 
   likes: Record<string, number> = {};
   todayLikesByImage: Record<string, number> = {};
+  todayCommentsByImage: Record<string, number> = {};
   showTodayLikesOnly = false;
+  showTodayCommentsOnly = false;
   showReviewedOnly = false;
 
   get totalLikes(): number {
@@ -155,6 +157,8 @@ export class DrawingArtComponent implements OnInit, OnDestroy, AfterViewChecked 
   todayLikes = 0;
 
   todayVisits = 0;
+
+  todayComments = 0;
 
 
   // --------------------------------------------------
@@ -276,6 +280,10 @@ private readonly cdr =
 
     if (this.showTodayLikesOnly) {
       filtered = filtered.filter(artwork => this.getTodayLikeCount(artwork) > 0);
+    }
+
+    if (this.showTodayCommentsOnly) {
+      filtered = filtered.filter(artwork => this.getTodayCommentCount(artwork) > 0);
     }
 
     if (this.showReviewedOnly) {
@@ -562,6 +570,8 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
         next: activity => {
           this.todayLikes = activity.likes;
           this.todayVisits = activity.visits;
+          this.todayComments = activity.comments ?? 0;
+          this.todayCommentsByImage = activity.commentsByImage ?? {};
           this.todayLikesByImage = activity.likesByImage ?? {};
           this.cdr.detectChanges();
         },
@@ -661,6 +671,10 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
 
   getTodayLikeCount(artwork: Artwork): number {
     return this.todayLikesByImage[normalizeImagePath(artwork.image, artwork.category)] || 0;
+  }
+
+  getTodayCommentCount(artwork: Artwork): number {
+    return this.todayCommentsByImage[normalizeImagePath(artwork.image, artwork.category)] || 0;
   }
 
   getArtworkReviewCount(artwork: Artwork): number {
@@ -1050,6 +1064,8 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
          this.artworkReviews = [response.review, ...this.artworkReviews].slice(0, 100);
          const imagePath = normalizeImagePath(artwork.image, artwork.category);
          this.artworkReviewCounts[imagePath] = (this.artworkReviewCounts[imagePath] || 0) + 1;
+         this.todayComments++;
+         this.todayCommentsByImage[imagePath] = (this.todayCommentsByImage[imagePath] || 0) + 1;
          this.reviewMessage = 'Thanks! Your review is now live.';
          this.cdr.detectChanges();
        },

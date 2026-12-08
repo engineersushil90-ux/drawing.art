@@ -1119,12 +1119,53 @@ app.get('/api/visits', async (req, res, next) => {
 
 app.get('/api/today', async (req, res, next) => {
   try {
-    res.json(await readDailyActivity());
+    const [activity, commentsByImage] = await Promise.all([readDailyActivity(), readTodayReviewsByImage()]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ ...activity, comments: Object.values(commentsByImage).reduce((sum, count) => sum + count, 0), commentsByImage });
   } catch (error) {
     console.error('Failed to read daily activity:', error);
     next(error);
   }
 });
+
+async function readTodayReviewsByImage(): Promise<Record<string, number>> {
+  const date = currentIndiaDate();
+  const start = new Date(`${date}T00:00:00+05:30`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+
+  if (supabaseEnabled && supabaseUrl && supabaseServiceRoleKey) {
+    const counts: Record<string, number> = Object.create(null) as Record<string, number>;
+    const pageSize = 1000;
+    let offset = 0;
+    while (true) {
+      const query = new URLSearchParams({
+        select: 'image_path',
+        status: 'eq.approved',
+        and: `(created_at.gte.${start.toISOString()},created_at.lt.${end.toISOString()})`,
+        order: 'id.asc',
+        limit: String(pageSize),
+        offset: String(offset)
+      });
+      const rows = await supabaseRequest<Array<{ image_path: string }>>(`artwork_reviews?${query.toString()}`);
+      for (const row of rows) counts[row.image_path] = (counts[row.image_path] || 0) + 1;
+      if (rows.length < pageSize) break;
+      offset += pageSize;
+    }
+    return counts;
+  }
+
+  const reviews = JSON.parse(await readDataFile('artwork-reviews.json')) as StoredArtworkReview[];
+  const today = (value: string) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date(value));
+  const counts: Record<string, number> = Object.create(null) as Record<string, number>;
+  for (const review of reviews) {
+    if (review.status === 'approved' && today(review.createdAt) === date) {
+      counts[review.imagePath] = (counts[review.imagePath] || 0) + 1;
+    }
+  }
+  return counts;
+}
 
 let visitsWriteQueue: Promise<void> = Promise.resolve();
 
