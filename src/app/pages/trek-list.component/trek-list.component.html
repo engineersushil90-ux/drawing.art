@@ -897,7 +897,6 @@
         <article class="artwork-review" *ngFor="let review of artworkReviews">
           <div class="review-heading">
             <strong>{{ review.name }}</strong>
-            <span class="review-stars" [attr.aria-label]="review.rating + ' out of 5 stars'">{{ reviewStars(review.rating) }}</span>
           </div>
           <time [attr.datetime]="review.createdAt">{{ review.createdAt | date:'mediumDate' }}</time>
           <p>{{ review.comment }}</p>
@@ -905,8 +904,8 @@
       </section>
 
       <form class="review-form" (ngSubmit)="submitArtworkReview()">
-        <h3>Leave a review</h3>
-        <label>
+        <h3>Leave a comment</h3>
+        <label class="review-name-field">
           Name <span>(optional)</span>
           <input
             type="text"
@@ -916,24 +915,14 @@
             autocomplete="name"
           />
         </label>
-        <label>
-          Rating
-          <select name="reviewRating" [(ngModel)]="reviewRating" required>
-            <option [ngValue]="5">5 — Loved it</option>
-            <option [ngValue]="4">4 — Great</option>
-            <option [ngValue]="3">3 — Good</option>
-            <option [ngValue]="2">2 — Could improve</option>
-            <option [ngValue]="1">1 — Not for me</option>
-          </select>
-        </label>
-        <label>
+        <label class="review-comment-field">
           Comment
           <textarea
             name="reviewComment"
             [(ngModel)]="reviewComment"
             minlength="5"
             maxlength="1000"
-            rows="4"
+            rows="3"
             required
           ></textarea>
         </label>
@@ -947,10 +936,10 @@
             autocomplete="off"
           />
         </label>
-        <p class="review-notice">Your review appears here right away. Please keep feedback respectful.</p>
+        <p class="review-notice">Your comment appears here right away. Please keep feedback respectful.</p>
         <p class="review-message" role="status" *ngIf="reviewMessage">{{ reviewMessage }}</p>
         <button type="submit" [disabled]="reviewSubmitting || reviewComment.trim().length < 5">
-          {{ reviewSubmitting ? 'Submitting…' : 'Post review' }}
+          {{ reviewSubmitting ? 'Submitting…' : 'Post comment' }}
         </button>
       </form>
     </section>

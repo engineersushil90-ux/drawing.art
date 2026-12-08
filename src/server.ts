@@ -2531,11 +2531,10 @@ app.get('/api/reviews', async (req, res, next) => {
 
     const reviews = await readArtworkReviews(imagePath, 'approved');
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json(reviews.slice(0, 100).map(({ id, imagePath: reviewImagePath, name, rating, comment, createdAt }) => ({
+    res.json(reviews.slice(0, 100).map(({ id, imagePath: reviewImagePath, name, comment, createdAt }) => ({
       id,
       imagePath: reviewImagePath,
       name,
-      rating,
       comment,
       createdAt
     })));
@@ -2554,12 +2553,11 @@ app.post('/api/reviews', async (req, res, next) => {
   const imagePath = await validateReviewImagePath(req.body?.image);
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
-  const rating = req.body?.rating;
+  const rating = 5;
   const website = typeof req.body?.website === 'string' ? req.body.website.trim() : '';
 
-  if (!imagePath || name.length > 60 || comment.length < 5 || comment.length > 1000
-    || !Number.isInteger(rating) || rating < 1 || rating > 5 || website) {
-    res.status(400).json({ error: 'Provide a rating and a comment of 5 to 1000 characters.' });
+  if (!imagePath || name.length > 60 || comment.length < 5 || comment.length > 1000 || website) {
+    res.status(400).json({ error: 'Provide a comment of 5 to 1000 characters.' });
     return;
   }
 
@@ -2618,7 +2616,6 @@ app.post('/api/reviews', async (req, res, next) => {
       id: review.id,
       imagePath: review.imagePath,
       name: review.name,
-      rating: review.rating,
       comment: review.comment,
       createdAt: review.createdAt
     } });

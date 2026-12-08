@@ -56,12 +56,12 @@ export interface ArtworkReview {
   id: string;
   imagePath: string;
   name: string;
-  rating: number;
   comment: string;
   createdAt: string;
 }
 
 export interface ModerationArtworkReview extends ArtworkReview {
+  rating: number;
   status: 'pending' | 'approved' | 'rejected';
 }
 
@@ -284,13 +284,12 @@ export class DrawingsService {
   submitArtworkReview(
     image: string,
     category: string,
-    review: { name: string; rating: number; comment: string; website: string },
+    review: { name: string; comment: string; website: string },
     adultAccessToken = ''
   ): Observable<{ ok: boolean; review: ArtworkReview }> {
     return this.http.post<{ ok: boolean; review: ArtworkReview }>(`${this.apiBaseUrl}/api/reviews`, {
       image: normalizeImagePath(image, category),
       name: review.name,
-      rating: review.rating,
       comment: review.comment,
       website: review.website,
       ...(adultAccessToken ? { access_token: adultAccessToken } : {})

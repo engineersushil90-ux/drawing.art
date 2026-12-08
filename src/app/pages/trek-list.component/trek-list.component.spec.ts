@@ -18,7 +18,6 @@ describe('DrawingArtComponent', () => {
     image: string;
     category: string;
     name: string;
-    rating: number;
     comment: string;
     website: string;
     accessToken: string;
@@ -46,7 +45,7 @@ describe('DrawingArtComponent', () => {
     submitArtworkReview: (
       image: string,
       category: string,
-      review: { name: string; rating: number; comment: string; website: string },
+      review: { name: string; comment: string; website: string },
       accessToken: string
     ) => {
       submittedReviews.push({
@@ -55,7 +54,16 @@ describe('DrawingArtComponent', () => {
         ...review,
         accessToken
       });
-      return of({ ok: true });
+      return of({
+        ok: true,
+        review: {
+          id: 'new-review',
+          imagePath: normalizeImagePath(image, category),
+          name: review.name || 'Guest',
+          comment: review.comment,
+          createdAt: new Date().toISOString()
+        }
+      });
     },
     getLikes: () => of({}),
     getTodayActivity: () => of({ date: '', likes: 0, visits: 0 }),
@@ -258,7 +266,7 @@ describe('DrawingArtComponent', () => {
     expect(component.getLikeCount(artwork)).toBe(1);
   });
 
-  it('submits artwork feedback for moderation', () => {
+  it('publishes artwork comments immediately', () => {
     const artwork = {
       title: 'Reviewable drawing',
       category: 'Pencil Sketches',
@@ -271,7 +279,6 @@ describe('DrawingArtComponent', () => {
 
     component.openReviews(event, artwork);
     component.reviewName = 'Art viewer';
-    component.reviewRating = 4;
     component.reviewComment = 'Beautiful pencil details.';
     component.submitArtworkReview();
 
@@ -279,12 +286,11 @@ describe('DrawingArtComponent', () => {
       image: 'drawings/PencilSketches/drawing.jpg',
       category: 'Pencil Sketches',
       name: 'Art viewer',
-      rating: 4,
       comment: 'Beautiful pencil details.',
       website: '',
       accessToken: ''
     }]);
-    expect(component.reviewMessage).toContain('sent for approval');
+    expect(component.reviewMessage).toContain('comment is now live');
   });
 
   it('changes pages without scrolling away from the pagination controls', () => {

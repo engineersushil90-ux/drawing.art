@@ -61,7 +61,6 @@ export class DrawingArtComponent implements OnInit, OnDestroy, AfterViewChecked 
   reviewsLoading = false;
   reviewSubmitting = false;
   reviewName = '';
-  reviewRating = 5;
   reviewComment = '';
   reviewWebsite = '';
   reviewMessage = '';
@@ -1001,7 +1000,6 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
    this.reviewArtwork = artwork;
    this.artworkReviews = [];
    this.reviewName = '';
-   this.reviewRating = 5;
    this.reviewComment = '';
    this.reviewWebsite = '';
    this.reviewMessage = '';
@@ -1051,7 +1049,6 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
        artwork.category,
        {
          name: this.reviewName.trim(),
-         rating: this.reviewRating,
          comment,
          website: this.reviewWebsite
        },
@@ -1066,7 +1063,7 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
          this.artworkReviewCounts[imagePath] = (this.artworkReviewCounts[imagePath] || 0) + 1;
          this.todayComments++;
          this.todayCommentsByImage[imagePath] = (this.todayCommentsByImage[imagePath] || 0) + 1;
-         this.reviewMessage = 'Thanks! Your review is now live.';
+         this.reviewMessage = 'Thanks! Your comment is now live.';
          this.cdr.detectChanges();
        },
        error: error => {
@@ -1079,10 +1076,5 @@ private applyDrawings(drawings: Artwork[], keepLoading = false): void {
        }
      });
  }
-
- reviewStars(rating: number): string {
-   return `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}`;
- }
-
 
 }
