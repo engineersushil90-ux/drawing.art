@@ -1960,6 +1960,11 @@ interface StoryLibraryEntry {
   images: Array<{ src: string; caption: string }>;
 }
 
+interface StoredStoryLibrary {
+  id: string;
+  stories: unknown;
+}
+
 function validateStoryLibrary(value: unknown): StoryLibraryEntry[] | null {
   if (!Array.isArray(value) || value.length > 300) return null;
   const ids = new Set<string>();
@@ -1994,6 +1999,26 @@ function validateStoryLibrary(value: unknown): StoryLibraryEntry[] | null {
 }
 
 async function loadStoryLibrary(): Promise<StoryLibraryEntry[]> {
+  if (supabaseEnabled) {
+    const rows = await supabaseRequest<StoredStoryLibrary[]>(
+      'story_library?select=id,stories&id=eq.main&limit=1'
+    );
+    if (rows.length) {
+      const stories = validateStoryLibrary(rows[0].stories);
+      if (!stories) throw new Error('Stored story library data is invalid.');
+      return stories;
+    }
+
+    // Seed Supabase once from the existing library. An empty saved array is
+    // still a real record and will never be reseeded with deleted stories.
+    const seeded = await loadStoryLibraryFromFiles();
+    await saveStoryLibrary(seeded);
+    return seeded;
+  }
+  return loadStoryLibraryFromFiles();
+}
+
+async function loadStoryLibraryFromFiles(): Promise<StoryLibraryEntry[]> {
   let contents: string;
   try {
     contents = await readDataFile('story-library.json');
@@ -2004,6 +2029,19 @@ async function loadStoryLibrary(): Promise<StoryLibraryEntry[]> {
   const stories = validateStoryLibrary(JSON.parse(contents));
   if (!stories) throw new Error('Story library data is invalid.');
   return stories;
+}
+
+async function saveStoryLibrary(stories: StoryLibraryEntry[]): Promise<void> {
+  const content = JSON.stringify(stories, null, 2);
+  if (supabaseEnabled) {
+    await supabaseRequest<StoredStoryLibrary[]>( 'story_library?on_conflict=id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify({ id: 'main', stories })
+    });
+    return;
+  }
+  await saveDataFile('story-library.json', content);
 }
 
 app.get('/api/stories', async (_req, res, next) => {
@@ -2023,7 +2061,7 @@ app.put('/api/admin/stories', requireOwner, async (req, res, next) => {
       return;
     }
     const previousStories = await loadStoryLibrary();
-    await saveDataFile('story-library.json', JSON.stringify(stories, null, 2));
+    await saveStoryLibrary(stories);
     const retainedStoryIds = new Set(stories.map(story => story.id));
     await Promise.all(previousStories
       .filter(story => !retainedStoryIds.has(story.id))
@@ -2071,7 +2109,7 @@ app.post('/api/admin/stories/:id/images', requireOwner, parseStoryImageUpload, a
       images.push({ src: `/api/stories/images/${storyId}/${fileName}`, caption });
     }
     story.images = [...story.images, ...images];
-    await saveDataFile('story-library.json', JSON.stringify(stories, null, 2));
+    await saveStoryLibrary(stories);
     res.status(201).json({ ok: true, images });
   } catch (error) {
     next(error);

@@ -28,6 +28,11 @@ create table if not exists public.artwork_reviews (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.story_library (
+  id text primary key check (id = 'main'),
+  stories jsonb not null default '[]'::jsonb
+);
+
 create index if not exists artwork_reviews_public_lookup
   on public.artwork_reviews (image_path, status, created_at desc);
 
@@ -35,6 +40,7 @@ alter table public.likes enable row level security;
 alter table public.site_visits enable row level security;
 alter table public.daily_activity enable row level security;
 alter table public.artwork_reviews enable row level security;
+alter table public.story_library enable row level security;
 
 insert into public.likes as existing (image_path, likes)
 values
@@ -109,10 +115,12 @@ revoke all on table public.likes from anon, authenticated;
 revoke all on table public.site_visits from anon, authenticated;
 revoke all on table public.daily_activity from anon, authenticated;
 revoke all on table public.artwork_reviews from anon, authenticated;
+revoke all on table public.story_library from anon, authenticated;
 grant select, insert, update on table public.likes to service_role;
 grant select, insert, update on table public.site_visits to service_role;
 grant select, insert, update on table public.daily_activity to service_role;
 grant select, insert, update on table public.artwork_reviews to service_role;
+grant select, insert, update on table public.story_library to service_role;
 
 revoke all on function public.increment_like(text) from public, anon, authenticated;
 revoke all on function public.increment_visits() from public, anon, authenticated;

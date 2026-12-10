@@ -67,6 +67,24 @@ export class HindiComicsComponent {
     } });
   }
 
+  @HostListener('window:focus')
+  refreshStoriesWhenFocused(): void {
+    this.refreshStories();
+  }
+
+  @HostListener('window:storage', ['$event'])
+  syncLocalStoryChanges(event: StorageEvent): void {
+    if (event.key !== 'drawing-art-story-library' || !event.newValue) return;
+    try {
+      const stories = JSON.parse(event.newValue) as Story[];
+      this.stories = stories;
+      this.storiesLoadError = false;
+      if (!stories.some(story => story.id === this.selectedStoryId)) this.selectedStoryId = stories[0]?.id ?? '';
+    } catch {
+      this.storiesLoadError = true;
+    }
+  }
+
   selectStory(id: string): void {
     this.selectedStoryId = id;
     this.enlargedImage = null;
