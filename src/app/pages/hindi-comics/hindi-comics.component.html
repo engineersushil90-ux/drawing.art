@@ -28,7 +28,8 @@
     </header>
 
     <section class="story-content" aria-label="Story">
-      <section class="book-page" *ngFor="let page of storyPages; let i = index" [class.image-left]="i % 2 === 1">
+      <section class="book-page" *ngFor="let page of storyPages; let i = index"
+        [class.image-left]="i % 2 === 1" [class.has-picture]="!!page.picture">
         <div class="book-page-text">
           <p *ngFor="let paragraph of page.paragraphs">{{ paragraph }}</p>
         </div>
