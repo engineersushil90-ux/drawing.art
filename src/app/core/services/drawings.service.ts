@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, from, of } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, Subject, from, of } from 'rxjs';
+import { map, tap } from 'rxjs/operators';
 import { timeout } from 'rxjs/operators';
 import { STORY_LIST } from '../../pages/hindi-comics/stories';
 import type { Story, StoryPicture } from '../../pages/hindi-comics/stories';
@@ -109,6 +109,8 @@ export function normalizeImagePath(image: string, category?: string): string {
 export class DrawingsService {
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = API_BASE_URL;
+  private readonly storyLibraryChanges = new Subject<Story[]>();
+  readonly storyLibraryChanges$ = this.storyLibraryChanges.asObservable();
   private adminAccessToken = '';
 
   getDrawings(imageAccessToken = ''): Observable<Artwork[]> {
@@ -155,6 +157,7 @@ export class DrawingsService {
   saveStories(stories: Story[]): Observable<{ ok: boolean; stories?: Story[] }> {
     if (this.isLocalStoryPreview()) {
       localStorage.setItem('drawing-art-story-library', JSON.stringify(stories));
+      this.storyLibraryChanges.next(stories);
       return of({ ok: true, stories });
     }
     return this.http.put<{ ok: boolean; stories?: Story[] }>(`${this.apiBaseUrl}/api/admin/stories`, { stories }, {
@@ -169,7 +172,9 @@ export class DrawingsService {
           src: image.src.startsWith('/api/') ? `${this.apiBaseUrl}${image.src}` : image.src
         }))
       }))
-    })));
+    })), tap(response => {
+      if (response.stories) this.storyLibraryChanges.next(response.stories);
+    }));
   }
 
   uploadStoryImages(storyId: string, files: File[]): Observable<StoryPicture[]> {

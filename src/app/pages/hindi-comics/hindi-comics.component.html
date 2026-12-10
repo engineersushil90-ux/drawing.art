@@ -15,7 +15,8 @@
         <span class="story-link-copy"><strong>{{ story.title }}</strong><small>{{ story.category }} · {{ story.readTime }} min read</small></span>
       </button>
     </nav>
-    <p class="empty-stories" *ngIf="!stories.length">No stories yet. Check back soon.</p>
+    <p class="empty-stories" *ngIf="storiesLoadError">Stories couldn't load. Please refresh the page.</p>
+    <p class="empty-stories" *ngIf="!stories.length && !storiesLoadError">No stories yet. Check back soon.</p>
     <div class="sidebar-footer"><span>{{ stories.length }} Stories Available</span><span class="footer-links"><a routerLink="/" fragment="work">Home</a><a routerLink="/admin">Admin</a></span></div>
   </aside>
 
@@ -27,25 +28,21 @@
     </header>
 
     <section class="story-content" aria-label="Story">
-      <p *ngFor="let paragraph of story.paragraphs">{{ paragraph }}</p>
+      <section class="book-page" *ngFor="let page of storyPages; let i = index" [class.image-left]="i % 2 === 1">
+        <div class="book-page-text">
+          <p *ngFor="let paragraph of page.paragraphs">{{ paragraph }}</p>
+        </div>
+        <button *ngIf="page.picture as picture" class="story-inline-image" type="button"
+          (click)="enlargedImage = picture" aria-label="Enlarge story picture">
+          <img [src]="picture.src" alt="Story illustration" loading="lazy" decoding="async">
+        </button>
+      </section>
     </section>
 
-    <section class="picture-section" aria-labelledby="pictures-title">
-      <div class="picture-heading">
-        <div><h2 id="pictures-title">Story Pictures</h2><p>{{ story.images.length }} pictures for this story (click any image to enlarge)</p></div>
-        <span class="image-count">{{ story.images.length }} {{ story.images.length === 1 ? 'Image' : 'Images' }}</span>
-      </div>
-      <div class="picture-grid">
-        <button class="picture-card" *ngFor="let picture of story.images" type="button" (click)="enlargedImage = picture" [attr.aria-label]="'Enlarge: ' + picture.caption">
-          <img [src]="picture.src" [alt]="picture.caption" loading="lazy" decoding="async">
-          <span>{{ picture.caption }}</span>
-        </button>
-      </div>
-    </section>
   </article>
 
   <div class="image-viewer" *ngIf="enlargedImage" (click)="closeImage()" role="dialog" aria-modal="true" aria-label="Enlarged story picture">
     <button type="button" class="viewer-close" (click)="$event.stopPropagation(); closeImage()" aria-label="Close">×</button>
-    <div class="viewer-panel" (click)="$event.stopPropagation()"><div class="viewer-bar"><span>Scene Preview</span><button type="button" (click)="closeImage()">Close ×</button></div><img [src]="enlargedImage.src" [alt]="enlargedImage.caption"><p>{{ enlargedImage.caption }}</p></div>
+    <div class="viewer-panel" (click)="$event.stopPropagation()"><div class="viewer-bar"><span>Picture</span><button type="button" (click)="closeImage()">Close ×</button></div><img [src]="enlargedImage.src" alt="Enlarged story illustration"></div>
   </div>
 </main>
