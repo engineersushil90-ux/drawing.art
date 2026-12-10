@@ -11,6 +11,7 @@ import {
   ModerationArtworkReview
 } from '../../core/services/drawings.service';
 import { HINDI_COMICS } from '../hindi-comics/hindi-comics.data';
+import type { Story } from '../hindi-comics/stories';
 
 @Component({
   selector: 'app-admin-viewers',
@@ -20,7 +21,7 @@ import { HINDI_COMICS } from '../hindi-comics/hindi-comics.data';
       <a routerLink="/" class="back-link">← drawing.art</a>
       <section class="admin-card">
         <p class="eyebrow">Owner access</p>
-        <h1>18+ Sketches viewers</h1>
+        <h1>Admin dashboard</h1>
 
         <p *ngIf="checkingAdminSession" class="login-hint" role="status">Checking your saved admin session…</p>
 
@@ -237,6 +238,40 @@ import { HINDI_COMICS } from '../hindi-comics/hindi-comics.data';
           </div>
         </section>
 
+        <section *ngIf="authenticated" class="story-management" aria-labelledby="story-management-title">
+          <div class="list-heading">
+            <div>
+              <h2 id="story-management-title">Story library</h2>
+              <p class="description">Add, edit, or remove stories shown in Katha &amp; Tales.</p>
+            </div>
+            <button type="button" class="refresh-button" [disabled]="loadingStories" (click)="loadStories(true)">{{ loadingStories ? 'Loading…' : 'Refresh stories' }}</button>
+          </div>
+          <p *ngIf="storiesMessage" class="message" role="status">{{ storiesMessage }}</p>
+          <form class="story-form" (ngSubmit)="saveStory()">
+            <h3>{{ storyEditingId ? 'Edit story' : 'Add a story' }}</h3>
+            <label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" (ngModelChange)="updateStoryId()" maxlength="160" required></label>
+            <label>Story link ID<input name="storyId" [(ngModel)]="storyDraft.id" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" required></label>
+            <div class="story-form-row">
+              <label>Category<input name="storyCategory" [(ngModel)]="storyDraft.category" maxlength="80" required></label>
+              <label>Read time (minutes)<input name="storyReadTime" type="number" min="1" max="999" [(ngModel)]="storyDraft.readTime" required></label>
+            </div>
+            <label>Location<input name="storyLocation" [(ngModel)]="storyDraft.location" maxlength="120" required></label>
+            <label>Subtitle<input name="storySubtitle" [(ngModel)]="storyDraft.subtitle" maxlength="300"></label>
+            <label>Story text <small>One paragraph per line</small><textarea name="storyParagraphs" [(ngModel)]="storyParagraphsText" rows="8" required></textarea></label>
+            <label>Pictures <small>One per line: image path or HTTPS URL | caption</small><textarea name="storyPictures" [(ngModel)]="storyImagesText" rows="4" placeholder="/stories/my-scene.svg | Describe this scene"></textarea></label>
+            <div class="story-form-actions">
+              <button type="submit" [disabled]="savingStories">{{ savingStories ? 'Saving…' : storyEditingId ? 'Save changes' : 'Add story' }}</button>
+              <button *ngIf="storyEditingId" type="button" class="story-cancel" (click)="cancelStoryEdit()">Cancel edit</button>
+            </div>
+          </form>
+          <div class="managed-stories">
+            <article *ngFor="let story of managedStories" class="managed-story">
+              <div><strong>{{ story.title }}</strong><p class="description">{{ story.category }} · {{ story.paragraphs.length }} paragraphs · {{ story.images.length }} pictures</p></div>
+              <div class="managed-story-actions"><button type="button" class="refresh-button" (click)="editStory(story)">Edit</button><button type="button" class="delete-drawing-button" [disabled]="savingStories" (click)="deleteStory(story)">Delete</button></div>
+            </article>
+          </div>
+        </section>
+
         <section *ngIf="authenticated" class="comic-upload" aria-labelledby="comic-upload-title">
           <h2 id="comic-upload-title">Upload a Hindi comic page</h2>
           <p class="description">Choose a comic and part, then upload pages one at a time in reading order. JPG, PNG, or WebP (15 MB max).</p>
@@ -328,13 +363,26 @@ import { HINDI_COMICS } from '../hindi-comics/hindi-comics.data';
     .uploaded-drawing strong{overflow-wrap:anywhere}
     .uploaded-drawing .description{margin:5px 0}
     .delete-drawing-button{padding:8px 12px;background:#8c3d31}
+    .story-management{margin-top:42px;padding-top:30px;border-top:1px solid #e8e2d9}
+    .story-management h2{margin:0 0 8px;font:26px Georgia,serif}
+    .story-form{max-width:620px;margin:18px 0 26px;padding:18px;border:1px solid #e8e2d9;border-radius:10px;background:#faf7f1}
+    .story-form h3{margin:0 0 16px;font:20px Georgia,serif}
+    .story-form input,.story-form textarea{width:100%;padding:11px;border:1px solid #d8d4cc;border-radius:7px;background:#fffdf9;font:inherit}
+    .story-form textarea{resize:vertical;line-height:1.5}
+    .story-form label small{color:#647069;font-size:12px}
+    .story-form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .story-form-actions,.managed-story-actions{display:flex;gap:8px;align-items:center}
+    .story-cancel{background:#647069}
+    .managed-stories{display:grid;gap:10px}
+    .managed-story{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid #e8e2d9;border-radius:9px}
+    .managed-story .description{margin-top:5px}
     .comic-upload{margin-top:42px;padding-top:30px;border-top:1px solid #e8e2d9}
     .comic-upload h2{margin:0 0 8px;font:26px Georgia,serif}
     .comic-upload form{margin-top:20px}
     .comic-upload select{padding:13px;border:1px solid #d8d4cc;border-radius:8px;background:#fffdf9;font:inherit}
     .upload-success{color:#356b3a}
     .gallery-link{display:inline-block;margin-top:4px;color:#8c5c4d}
-    @media(max-width:600px){.admin-page{padding:24px 16px}.admin-card{margin-top:7vh}h1{font-size:34px}.list-heading{align-items:flex-start}}
+    @media(max-width:600px){.admin-page{padding:24px 16px}.admin-card{margin-top:7vh}h1{font-size:34px}.list-heading{align-items:flex-start}.story-form-row{grid-template-columns:1fr}.managed-story{align-items:flex-start;flex-direction:column}}
   `]
 })
 export class AdminViewersComponent implements OnInit, OnDestroy {
@@ -378,6 +426,14 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
   loadingAdminDrawings = false;
   deletingDrawingImage: string | null = null;
   adminDrawingsMessage = '';
+  managedStories: Story[] = [];
+  loadingStories = false;
+  savingStories = false;
+  storiesMessage = '';
+  storyEditingId: string | null = null;
+  storyDraft = { id: '', title: '', category: 'Romance', readTime: 3, location: '', subtitle: '' };
+  storyParagraphsText = '';
+  storyImagesText = '';
   comicPageComicId = HINDI_COMICS[0]?.id ?? '';
   comicPagePartId = HINDI_COMICS[0]?.parts[0]?.id ?? '';
   selectedComicPageFile: File | null = null;
@@ -511,6 +567,102 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
     this.loadPendingReviews();
     this.loadCustomDrawingRequests();
     this.loadAdminDrawings();
+    this.loadStories();
+  }
+
+  loadStories(showSuccessMessage = false): void {
+    if (this.loadingStories) return;
+    this.loadingStories = true;
+    this.storiesMessage = '';
+    this.drawingsService.getStories().pipe(timeout(30_000)).subscribe({
+      next: stories => {
+        this.managedStories = stories;
+        this.loadingStories = false;
+        if (showSuccessMessage) this.storiesMessage = 'Story library refreshed.';
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        this.loadingStories = false;
+        this.storiesMessage = this.getLoadErrorMessage(error, 'the story library');
+        this.handleAdminAuthorizationError(error);
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  updateStoryId(): void {
+    if (this.storyEditingId) return;
+    this.storyDraft.id = this.storyDraft.title.toLowerCase().trim()
+      .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+  }
+
+  editStory(story: Story): void {
+    this.storyEditingId = story.id;
+    this.storyDraft = { id: story.id, title: story.title, category: story.category, readTime: story.readTime, location: story.location, subtitle: story.subtitle };
+    this.storyParagraphsText = story.paragraphs.join('\n');
+    this.storyImagesText = story.images.map(image => `${image.src} | ${image.caption}`).join('\n');
+    this.storiesMessage = '';
+  }
+
+  cancelStoryEdit(): void {
+    this.storyEditingId = null;
+    this.storyDraft = { id: '', title: '', category: 'Romance', readTime: 3, location: '', subtitle: '' };
+    this.storyParagraphsText = '';
+    this.storyImagesText = '';
+  }
+
+  saveStory(): void {
+    if (this.savingStories) return;
+    const paragraphs = this.storyParagraphsText.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    const images = this.storyImagesText.split(/\r?\n/).map(line => {
+      const separator = line.indexOf('|');
+      return separator < 0 ? null : { src: line.slice(0, separator).trim(), caption: line.slice(separator + 1).trim() };
+    }).filter((image): image is { src: string; caption: string } => !!image && !!image.src && !!image.caption);
+    const id = this.storyDraft.id.trim();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !paragraphs.length
+      || images.length !== this.storyImagesText.split(/\r?\n/).filter(line => line.trim()).length) {
+      this.storiesMessage = 'Check the story ID, add at least one paragraph, and format every picture as path | caption.';
+      return;
+    }
+    if (this.managedStories.some(story => story.id === id && story.id !== this.storyEditingId)) {
+      this.storiesMessage = 'That story ID is already in use.';
+      return;
+    }
+    const story: Story = { ...this.storyDraft, id, title: this.storyDraft.title.trim(), category: this.storyDraft.category.trim(), location: this.storyDraft.location.trim(), subtitle: this.storyDraft.subtitle.trim(), paragraphs, images };
+    const index = this.managedStories.findIndex(item => item.id === this.storyEditingId);
+    const updated = [...this.managedStories];
+    if (index >= 0) updated[index] = story;
+    else updated.push(story);
+    this.persistStories(updated, this.storyEditingId ? `"${story.title}" updated.` : `"${story.title}" added.`);
+  }
+
+  deleteStory(story: Story): void {
+    if (this.savingStories || !window.confirm(`Delete "${story.title}" from the story library?`)) return;
+    this.persistStories(this.managedStories.filter(item => item.id !== story.id), `"${story.title}" deleted.`);
+    if (this.storyEditingId === story.id) this.cancelStoryEdit();
+  }
+
+  private persistStories(stories: Story[], successMessage: string): void {
+    this.savingStories = true;
+    this.storiesMessage = '';
+    this.drawingsService.saveStories(stories).pipe(timeout(30_000)).subscribe({
+      next: () => {
+        this.managedStories = stories;
+        this.savingStories = false;
+        this.storiesMessage = successMessage;
+        this.cancelStoryEdit();
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        this.savingStories = false;
+        this.storiesMessage = error?.name === 'TimeoutError'
+          ? 'Saving timed out. Refresh the story library to check whether the changes were saved.'
+          : error?.error?.error || 'Could not save the story library.';
+        this.handleAdminAuthorizationError(error);
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   private getLoginErrorMessage(error: { error?: { error?: string }; name?: string; status?: number }): string {

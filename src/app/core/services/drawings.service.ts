@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { timeout } from 'rxjs/operators';
+import { STORY_LIST } from '../../pages/hindi-comics/stories';
+import type { Story } from '../../pages/hindi-comics/stories';
 
 export interface Artwork {
   title: string;
@@ -131,6 +133,32 @@ export class DrawingsService {
 
   getBuildDrawings(): Observable<Artwork[]> {
     return this.http.get<Artwork[]>('/gallery.json');
+  }
+
+  getStories(): Observable<Story[]> {
+    if (this.isLocalStoryPreview()) {
+      try {
+        const saved = localStorage.getItem('drawing-art-story-library');
+        if (saved) return of(JSON.parse(saved) as Story[]);
+      } catch { /* Use the checked-in story sample when local preview data is unavailable. */ }
+      return of(STORY_LIST);
+    }
+    return this.http.get<Story[]>(`${this.apiBaseUrl}/api/stories`);
+  }
+
+  saveStories(stories: Story[]): Observable<{ ok: boolean }> {
+    if (this.isLocalStoryPreview()) {
+      localStorage.setItem('drawing-art-story-library', JSON.stringify(stories));
+      return of({ ok: true });
+    }
+    return this.http.put<{ ok: boolean }>(`${this.apiBaseUrl}/api/admin/stories`, { stories }, {
+      headers: this.adminHeaders(),
+      withCredentials: true
+    });
+  }
+
+  private isLocalStoryPreview(): boolean {
+    return typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
   }
 
   registerAdultViewer(details: { name: string; email: string; isAdult: boolean }): Observable<AdultAccessResponse> {

@@ -7,7 +7,8 @@
   <header class="site-header">
 
     <a class="brand" href="#">
-      drawing<span>.art</span>
+      <img src="/drawing-art-mark.svg" alt="" width="42" height="42">
+      <span class="brand-word">drawing<span class="brand-dot">.art</span></span>
     </a>
 
     <nav [class.open]="isMenuOpen">
@@ -22,10 +23,9 @@
 
       <a
         routerLink="/hindi-comics"
-        [queryParams]="newHindiComicTarget"
         (click)="isMenuOpen = false"
       >
-        Hindi Comics
+        Stories
         <span *ngIf="hasNewHindiComics" class="new-badge">NEW</span>
       </a>
 
@@ -98,10 +98,9 @@
         *ngIf="hasNewHindiComics"
         class="comics-new-link"
         routerLink="/hindi-comics"
-        [queryParams]="newHindiComicTarget"
-        aria-label="Open the new Hindi comic"
+        aria-label="Open the story library"
       >
-        <span>Hindi Comics</span>
+        <span>Stories</span>
         <span class="comics-new-burst" aria-hidden="true">New</span>
       </a>
 
@@ -764,7 +763,8 @@
       class="brand"
       href="#"
     >
-      drawing<span>.art</span>
+      <img src="/drawing-art-mark.svg" alt="" width="36" height="36">
+      <span class="brand-word">drawing<span class="brand-dot">.art</span></span>
     </a>
 
 

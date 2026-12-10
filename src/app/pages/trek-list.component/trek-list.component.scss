@@ -38,8 +38,6 @@ main {
 
 
 .brand {
-  color: var(--ink);
-
   text-decoration: none;
 
   font-family: Georgia, serif;
@@ -51,7 +49,12 @@ main {
 }
 
 
-.brand span {
+.brand img {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+.brand .brand-dot {
   font-weight: normal;
   font-style: italic;
 }

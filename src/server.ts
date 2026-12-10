@@ -41,7 +41,7 @@ app.use('/api', (req, res, next) => {
   if (origin && allowedApiOrigins.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
   }
@@ -1914,6 +1914,83 @@ app.delete('/api/admin/drawings', requireOwner, async (req, res, next) => {
       res.status(404).json({ error: 'Uploaded drawing not found.' });
       return;
     }
+    next(error);
+  }
+});
+
+interface StoryLibraryEntry {
+  id: string;
+  title: string;
+  category: string;
+  readTime: number;
+  location: string;
+  subtitle: string;
+  paragraphs: string[];
+  images: Array<{ src: string; caption: string }>;
+}
+
+function validateStoryLibrary(value: unknown): StoryLibraryEntry[] | null {
+  if (!Array.isArray(value) || value.length > 300) return null;
+  const ids = new Set<string>();
+  const stories: StoryLibraryEntry[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null;
+    const story = item as Record<string, unknown>;
+    const { id, title, category, location, subtitle, readTime, paragraphs, images } = story;
+    if (typeof id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ids.has(id)) return null;
+    if (typeof title !== 'string' || !title.trim() || title.length > 160
+      || typeof category !== 'string' || !category.trim() || category.length > 80
+      || typeof location !== 'string' || !location.trim() || location.length > 120
+      || typeof subtitle !== 'string' || subtitle.length > 300
+      || !Number.isInteger(readTime) || (readTime as number) < 1 || (readTime as number) > 999
+      || !Array.isArray(paragraphs) || !paragraphs.length || paragraphs.length > 100
+      || !paragraphs.every(paragraph => typeof paragraph === 'string' && paragraph.trim().length > 0 && paragraph.length <= 12000)
+      || !Array.isArray(images) || images.length > 30) return null;
+    const safeImages: Array<{ src: string; caption: string }> = [];
+    for (const image of images) {
+      if (!image || typeof image !== 'object') return null;
+      const { src, caption } = image as Record<string, unknown>;
+      if (typeof src !== 'string' || !(src.startsWith('/stories/') || /^https:\/\//i.test(src))
+        || src.length > 2048 || typeof caption !== 'string' || !caption.trim() || caption.length > 300) return null;
+      safeImages.push({ src, caption: caption.trim() });
+    }
+    ids.add(id);
+    stories.push({ id, title: title.trim(), category: category.trim(), readTime: readTime as number, location: location.trim(), subtitle: subtitle.trim(), paragraphs: paragraphs.map(paragraph => paragraph.trim()), images: safeImages });
+  }
+  return stories;
+}
+
+async function loadStoryLibrary(): Promise<StoryLibraryEntry[]> {
+  let contents: string;
+  try {
+    contents = await readDataFile('story-library.json');
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || String(error.code) !== 'ENOENT') throw error;
+    contents = await readFile(join(process.cwd(), 'public', 'stories', 'stories.json'), 'utf8');
+  }
+  const stories = validateStoryLibrary(JSON.parse(contents));
+  if (!stories) throw new Error('Story library data is invalid.');
+  return stories;
+}
+
+app.get('/api/stories', async (_req, res, next) => {
+  try {
+    res.json(await loadStoryLibrary());
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put('/api/admin/stories', requireOwner, async (req, res, next) => {
+  try {
+    const stories = validateStoryLibrary(req.body?.stories);
+    if (!stories) {
+      res.status(400).json({ error: 'Stories must have unique IDs, complete text, and valid image paths.' });
+      return;
+    }
+    await saveDataFile('story-library.json', JSON.stringify(stories, null, 2));
+    res.json({ ok: true });
+  } catch (error) {
     next(error);
   }
 });

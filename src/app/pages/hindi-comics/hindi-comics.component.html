@@ -1,86 +1,50 @@
-<main class="comics-page">
-  <header class="site-header">
-    <a class="brand" routerLink="/drawing-art">drawing<span>.art</span></a>
-    <nav aria-label="Main navigation">
-      <a routerLink="/drawing-art">Drawings</a>
-      <a
-        routerLink="/hindi-comics"
-        [queryParams]="newComicTarget"
-        (click)="selectNewComic()"
-        aria-current="page"
-      >
-        Hindi Comics
-        <span *ngIf="newComicTarget" class="new-badge">NEW</span>
-      </a>
+<main class="stories-page">
+  <aside class="story-sidebar" aria-label="Story navigation">
+    <a class="sidebar-brand" routerLink="/" fragment="work" aria-label="Return to drawing.art home">
+      <img class="sidebar-logo" src="/drawing-art-mark.svg" alt="" width="32" height="32">
+      <span><strong>Katha &amp; Tales</strong><small>Story Navigation Menu</small></span>
+    </a>
+    <a class="home-link" routerLink="/" fragment="work"><span aria-hidden="true">←</span><img src="/drawing-art-mark.svg" alt="" width="24" height="24"> Back to drawing.art</a>
+    <div class="list-heading"><span>All Stories ({{ stories.length }})</span><span>Click to Read</span></div>
+    <nav class="story-list" aria-label="All stories">
+      <button *ngFor="let story of stories; let i = index" type="button"
+        class="story-link" [class.active]="selectedStory.id === story.id"
+        [attr.aria-current]="selectedStory.id === story.id ? 'page' : null"
+        (click)="selectStory(story.id)">
+        <span class="story-number">{{ (i + 1).toString().padStart(2, '0') }}</span>
+        <span class="story-link-copy"><strong>{{ story.title }}</strong><small>{{ story.category }} · {{ story.readTime }} min read</small></span>
+      </button>
     </nav>
-  </header>
+    <div class="sidebar-footer"><span>{{ stories.length }} Stories Available</span><span class="footer-links"><a routerLink="/" fragment="work">Home</a><a routerLink="/admin">Admin</a></span></div>
+  </aside>
 
-  <section class="comics-layout" aria-label="Hindi comic library">
-    <aside class="comic-sidebar">
-      <p class="eyebrow">Library</p>
-      <h2>Comics</h2>
+  <article class="story-reader" aria-live="polite">
+    <header class="story-header">
+      <div class="story-meta"><span>{{ selectedStory.category }}</span><span>{{ selectedStory.readTime }} min read</span><span>{{ selectedStory.location }}</span></div>
+      <h1>{{ selectedStory.title }}</h1>
+      <p class="story-subtitle">{{ selectedStory.subtitle }}</p>
+    </header>
 
-      <nav class="comic-list" aria-label="Comics and parts">
-        <section *ngFor="let comic of comics" class="comic-group">
-          <button
-            type="button"
-            class="comic-title"
-            [class.active]="selectedComicId === comic.id"
-            [attr.aria-expanded]="selectedComicId === comic.id"
-            (click)="selectComic(comic)"
-          >
-            <span>{{ comic.title }}</span>
-            <span *ngIf="comic.isNew" class="new-badge">NEW</span>
-            <span class="chevron" aria-hidden="true">⌄</span>
-          </button>
-
-          <div *ngIf="selectedComicId === comic.id" class="part-list">
-            <button
-              *ngFor="let part of comic.parts"
-              type="button"
-              class="part-link"
-              [class.active]="selectedPartId === part.id"
-              [attr.aria-current]="selectedPartId === part.id ? 'page' : null"
-              (click)="selectPart(part)"
-            >
-              {{ part.title }}
-              <span *ngIf="part.isNew" class="new-badge">NEW</span>
-            </button>
-          </div>
-        </section>
-      </nav>
-    </aside>
-
-    <section class="comic-reader" aria-live="polite">
-      <p class="eyebrow">Hindi Comics</p>
-      <ng-container *ngIf="selectedComic && selectedPart; else noSelection">
-        <h1>{{ selectedComic.title }}</h1>
-        <p class="part-heading">{{ selectedPart.title }}</p>
-        <p *ngIf="comicPagesLoading" class="reader-placeholder" role="status">Comic pages load ho rahe hain…</p>
-        <div *ngIf="comicPagesError" class="reader-placeholder reader-error" role="alert">
-          <p>{{ comicPagesError }}</p>
-          <button type="button" class="reader-retry" (click)="retryComicPages()">Try again</button>
-        </div>
-        <div *ngIf="!comicPagesLoading && !comicPagesError && !comicPages.length" class="reader-placeholder" role="status">
-          <span class="reader-icon" aria-hidden="true">▤</span>
-          <p>Is part ke comic pages abhi add nahi kiye gaye hain.</p>
-        </div>
-        <div *ngIf="comicPages.length" class="comic-pages">
-          <img *ngFor="let page of comicPages; let index = index" [src]="page" [alt]="selectedComic.title + ' ' + selectedPart.title + ', page ' + (index + 1)" loading="lazy" decoding="async">
-        </div>
-        <nav class="part-navigation" aria-label="Comic part navigation">
-          <button type="button" (click)="previousPart()" [disabled]="!hasPreviousPart">
-            &larr; Previous
-          </button>
-          <button type="button" (click)="nextPart()" [disabled]="!hasNextPart">
-            Next &rarr;
-          </button>
-        </nav>
-      </ng-container>
-      <ng-template #noSelection>
-        <h1>Comic select karein</h1>
-        <p class="part-heading">Padhna shuru karne ke liye left menu se comic aur part chunein.</p>
-      </ng-template>
+    <section class="story-content" aria-label="Story">
+      <p *ngFor="let paragraph of selectedStory.paragraphs">{{ paragraph }}</p>
     </section>
-  </section>
+
+    <section class="picture-section" aria-labelledby="pictures-title">
+      <div class="picture-heading">
+        <div><h2 id="pictures-title">Story Sample Images</h2><p>{{ selectedStory.images.length }} visual scenes illustrating this story (click any image to enlarge)</p></div>
+        <span class="image-count">{{ selectedStory.images.length }} {{ selectedStory.images.length === 1 ? 'Image' : 'Images' }}</span>
+      </div>
+      <div class="picture-grid">
+        <button class="picture-card" *ngFor="let picture of selectedStory.images" type="button" (click)="enlargedImage = picture" [attr.aria-label]="'Enlarge: ' + picture.caption">
+          <img [src]="picture.src" [alt]="picture.caption" loading="lazy" decoding="async">
+          <span>{{ picture.caption }}</span>
+        </button>
+      </div>
+    </section>
+  </article>
+
+  <div class="image-viewer" *ngIf="enlargedImage" (click)="closeImage()" role="dialog" aria-modal="true" aria-label="Enlarged story picture">
+    <button type="button" class="viewer-close" (click)="$event.stopPropagation(); closeImage()" aria-label="Close">×</button>
+    <div class="viewer-panel" (click)="$event.stopPropagation()"><div class="viewer-bar"><span>Scene Preview</span><button type="button" (click)="closeImage()">Close ×</button></div><img [src]="enlargedImage.src" [alt]="enlargedImage.caption"><p>{{ enlargedImage.caption }}</p></div>
+  </div>
 </main>
