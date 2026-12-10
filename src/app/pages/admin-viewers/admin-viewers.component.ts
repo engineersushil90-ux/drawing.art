@@ -10,7 +10,6 @@ import {
   DrawingsService,
   ModerationArtworkReview
 } from '../../core/services/drawings.service';
-import { HINDI_COMICS } from '../hindi-comics/hindi-comics.data';
 import type { Story } from '../hindi-comics/stories';
 
 @Component({
@@ -250,15 +249,9 @@ import type { Story } from '../hindi-comics/stories';
           <form class="story-form" (ngSubmit)="saveStory()">
             <h3>{{ storyEditingId ? 'Edit story' : 'Add a story' }}</h3>
             <label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" (ngModelChange)="updateStoryId()" maxlength="160" required></label>
-            <label>Story link ID<input name="storyId" [(ngModel)]="storyDraft.id" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" required></label>
-            <div class="story-form-row">
-              <label>Category<input name="storyCategory" [(ngModel)]="storyDraft.category" maxlength="80" required></label>
-              <label>Read time (minutes)<input name="storyReadTime" type="number" min="1" max="999" [(ngModel)]="storyDraft.readTime" required></label>
-            </div>
-            <label>Location<input name="storyLocation" [(ngModel)]="storyDraft.location" maxlength="120" required></label>
-            <label>Subtitle<input name="storySubtitle" [(ngModel)]="storyDraft.subtitle" maxlength="300"></label>
-            <label>Story text <small>One paragraph per line</small><textarea name="storyParagraphs" [(ngModel)]="storyParagraphsText" rows="8" required></textarea></label>
-            <label>Pictures <small>One per line: image path or HTTPS URL | caption</small><textarea name="storyPictures" [(ngModel)]="storyImagesText" rows="4" placeholder="/stories/my-scene.svg | Describe this scene"></textarea></label>
+            <label>Story text<textarea name="storyParagraphs" [(ngModel)]="storyParagraphsText" rows="12" required></textarea></label>
+            <label>Pictures for this story <small>Choose images to attach uniquely to this story.</small><input #storyImagesInput name="storyImages" type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="onStoryImagesSelected($event)"></label>
+            <p *ngIf="selectedStoryImages.length" class="description">{{ selectedStoryImages.length }} picture(s) ready to upload</p>
             <div class="story-form-actions">
               <button type="submit" [disabled]="savingStories">{{ savingStories ? 'Saving…' : storyEditingId ? 'Save changes' : 'Add story' }}</button>
               <button *ngIf="storyEditingId" type="button" class="story-cancel" (click)="cancelStoryEdit()">Cancel edit</button>
@@ -266,51 +259,13 @@ import type { Story } from '../hindi-comics/stories';
           </form>
           <div class="managed-stories">
             <article *ngFor="let story of managedStories" class="managed-story">
-              <div><strong>{{ story.title }}</strong><p class="description">{{ story.category }} · {{ story.paragraphs.length }} paragraphs · {{ story.images.length }} pictures</p></div>
+              <div><strong>{{ story.title }}</strong><p class="description">{{ story.images.length }} picture(s)</p></div>
               <div class="managed-story-actions"><button type="button" class="refresh-button" (click)="editStory(story)">Edit</button><button type="button" class="delete-drawing-button" [disabled]="savingStories" (click)="deleteStory(story)">Delete</button></div>
             </article>
           </div>
         </section>
 
-        <section *ngIf="authenticated" class="comic-upload" aria-labelledby="comic-upload-title">
-          <h2 id="comic-upload-title">Upload a Hindi comic page</h2>
-          <p class="description">Choose a comic and part, then upload pages one at a time in reading order. JPG, PNG, or WebP (15 MB max).</p>
-          <form (ngSubmit)="uploadComicPage()">
-            <label>
-              Comic
-              <select
-                name="comicPageComicId"
-                [(ngModel)]="comicPageComicId"
-                (ngModelChange)="onComicPageComicChanged($event)"
-              >
-                <option *ngFor="let comic of hindiComics" [value]="comic.id">{{ comic.title }}</option>
-              </select>
-            </label>
-            <label>
-              Part
-              <select name="comicPagePartId" [(ngModel)]="comicPagePartId">
-                <option *ngFor="let part of selectedComicParts" [value]="part.id">{{ part.title }}</option>
-              </select>
-            </label>
-            <label>
-              Comic page image
-              <input
-                #comicPageUploadInput
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                (change)="onComicPageFileSelected($event)"
-                required
-              >
-            </label>
-            <p *ngIf="selectedComicPageFile" class="login-hint">{{ selectedComicPageFile.name }}</p>
-            <button type="submit" [disabled]="uploadingComicPage || !selectedComicPageFile || !comicPagePartId">
-              {{ uploadingComicPage ? 'Uploading…' : 'Upload comic page' }}
-            </button>
-          </form>
-          <p *ngIf="comicPageUploadMessage" [class.upload-success]="comicPageUploadSucceeded" class="message" role="status">
-            {{ comicPageUploadMessage }}
-          </p>
-        </section>
+
       </section>
     </main>
   `,
@@ -370,29 +325,22 @@ import type { Story } from '../hindi-comics/stories';
     .story-form input,.story-form textarea{width:100%;padding:11px;border:1px solid #d8d4cc;border-radius:7px;background:#fffdf9;font:inherit}
     .story-form textarea{resize:vertical;line-height:1.5}
     .story-form label small{color:#647069;font-size:12px}
-    .story-form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
     .story-form-actions,.managed-story-actions{display:flex;gap:8px;align-items:center}
     .story-cancel{background:#647069}
     .managed-stories{display:grid;gap:10px}
     .managed-story{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid #e8e2d9;border-radius:9px}
-    .managed-story .description{margin-top:5px}
-    .comic-upload{margin-top:42px;padding-top:30px;border-top:1px solid #e8e2d9}
-    .comic-upload h2{margin:0 0 8px;font:26px Georgia,serif}
-    .comic-upload form{margin-top:20px}
-    .comic-upload select{padding:13px;border:1px solid #d8d4cc;border-radius:8px;background:#fffdf9;font:inherit}
     .upload-success{color:#356b3a}
     .gallery-link{display:inline-block;margin-top:4px;color:#8c5c4d}
-    @media(max-width:600px){.admin-page{padding:24px 16px}.admin-card{margin-top:7vh}h1{font-size:34px}.list-heading{align-items:flex-start}.story-form-row{grid-template-columns:1fr}.managed-story{align-items:flex-start;flex-direction:column}}
+    @media(max-width:600px){.admin-page{padding:24px 16px}.admin-card{margin-top:7vh}h1{font-size:34px}.list-heading{align-items:flex-start}.managed-story{align-items:flex-start;flex-direction:column}}
   `]
 })
 export class AdminViewersComponent implements OnInit, OnDestroy {
   private readonly drawingsService = inject(DrawingsService);
   private readonly cdr = inject(ChangeDetectorRef);
   @ViewChild('sketchUploadInput') private sketchUploadInput?: ElementRef<HTMLInputElement>;
-  @ViewChild('comicPageUploadInput') private comicPageUploadInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('storyImagesInput') private storyImagesInput?: ElementRef<HTMLInputElement>;
   private loginDeadline: ReturnType<typeof setTimeout> | undefined;
   private loginSubscription: Subscription | undefined;
-  readonly hindiComics = HINDI_COMICS;
   username = '';
   password = '';
   busy = false;
@@ -431,19 +379,9 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
   savingStories = false;
   storiesMessage = '';
   storyEditingId: string | null = null;
-  storyDraft = { id: '', title: '', category: 'Romance', readTime: 3, location: '', subtitle: '' };
+  storyDraft = { id: '', title: '' };
   storyParagraphsText = '';
-  storyImagesText = '';
-  comicPageComicId = HINDI_COMICS[0]?.id ?? '';
-  comicPagePartId = HINDI_COMICS[0]?.parts[0]?.id ?? '';
-  selectedComicPageFile: File | null = null;
-  uploadingComicPage = false;
-  comicPageUploadMessage = '';
-  comicPageUploadSucceeded = false;
-
-  get selectedComicParts() {
-    return this.hindiComics.find(comic => comic.id === this.comicPageComicId)?.parts ?? [];
-  }
+  selectedStoryImages: File[] = [];
 
   get viewerPageCount(): number {
     return Math.ceil(this.viewers.length / this.pageSize);
@@ -590,6 +528,12 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
     });
   }
 
+  onStoryImagesSelected(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    this.selectedStoryImages = Array.from(input.files ?? []);
+    this.storiesMessage = '';
+  }
+
   updateStoryId(): void {
     if (this.storyEditingId) return;
     this.storyDraft.id = this.storyDraft.title.toLowerCase().trim()
@@ -599,42 +543,41 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
 
   editStory(story: Story): void {
     this.storyEditingId = story.id;
-    this.storyDraft = { id: story.id, title: story.title, category: story.category, readTime: story.readTime, location: story.location, subtitle: story.subtitle };
-    this.storyParagraphsText = story.paragraphs.join('\n');
-    this.storyImagesText = story.images.map(image => `${image.src} | ${image.caption}`).join('\n');
+    this.storyDraft = { id: story.id, title: story.title };
+    this.storyParagraphsText = story.paragraphs.join('\n\n');
+    this.selectedStoryImages = [];
     this.storiesMessage = '';
   }
 
   cancelStoryEdit(): void {
     this.storyEditingId = null;
-    this.storyDraft = { id: '', title: '', category: 'Romance', readTime: 3, location: '', subtitle: '' };
+    this.storyDraft = { id: '', title: '' };
     this.storyParagraphsText = '';
-    this.storyImagesText = '';
+    this.selectedStoryImages = [];
+    if (this.storyImagesInput) this.storyImagesInput.nativeElement.value = '';
   }
 
   saveStory(): void {
     if (this.savingStories) return;
-    const paragraphs = this.storyParagraphsText.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-    const images = this.storyImagesText.split(/\r?\n/).map(line => {
-      const separator = line.indexOf('|');
-      return separator < 0 ? null : { src: line.slice(0, separator).trim(), caption: line.slice(separator + 1).trim() };
-    }).filter((image): image is { src: string; caption: string } => !!image && !!image.src && !!image.caption);
+    const paragraphs = this.storyParagraphsText.split(/\r?\n\s*\r?\n/).map(value => value.trim()).filter(Boolean);
     const id = this.storyDraft.id.trim();
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !paragraphs.length
-      || images.length !== this.storyImagesText.split(/\r?\n/).filter(line => line.trim()).length) {
-      this.storiesMessage = 'Check the story ID, add at least one paragraph, and format every picture as path | caption.';
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !this.storyDraft.title.trim() || !paragraphs.length) {
+      this.storiesMessage = 'Enter a title and story text.';
       return;
     }
     if (this.managedStories.some(story => story.id === id && story.id !== this.storyEditingId)) {
       this.storiesMessage = 'That story ID is already in use.';
       return;
     }
-    const story: Story = { ...this.storyDraft, id, title: this.storyDraft.title.trim(), category: this.storyDraft.category.trim(), location: this.storyDraft.location.trim(), subtitle: this.storyDraft.subtitle.trim(), paragraphs, images };
     const index = this.managedStories.findIndex(item => item.id === this.storyEditingId);
     const updated = [...this.managedStories];
+    const existing = index >= 0 ? updated[index] : undefined;
+    const story: Story = existing
+      ? { ...existing, id, title: this.storyDraft.title.trim(), paragraphs }
+      : { id, title: this.storyDraft.title.trim(), category: 'Story', readTime: Math.max(1, Math.ceil(paragraphs.join(' ').split(/\s+/).length / 200)), location: 'India', subtitle: '', paragraphs, images: [] };
     if (index >= 0) updated[index] = story;
     else updated.push(story);
-    this.persistStories(updated, this.storyEditingId ? `"${story.title}" updated.` : `"${story.title}" added.`);
+    this.persistStories(updated, this.storyEditingId ? `"${story.title}" updated.` : `"${story.title}" added.`, story.id, [...this.selectedStoryImages]);
   }
 
   deleteStory(story: Story): void {
@@ -643,15 +586,34 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
     if (this.storyEditingId === story.id) this.cancelStoryEdit();
   }
 
-  private persistStories(stories: Story[], successMessage: string): void {
+  private persistStories(stories: Story[], successMessage: string, imageStoryId?: string, images: File[] = []): void {
     this.savingStories = true;
     this.storiesMessage = '';
     this.drawingsService.saveStories(stories).pipe(timeout(30_000)).subscribe({
-      next: () => {
-        this.managedStories = stories;
+      next: response => {
+        this.managedStories = [...(response.stories ?? stories)];
+        this.cancelStoryEdit();
+        if (imageStoryId && images.length) {
+          this.drawingsService.uploadStoryImages(imageStoryId, images).pipe(timeout(60_000)).subscribe({
+            next: uploadedImages => {
+              this.managedStories = this.managedStories.map(item => item.id === imageStoryId
+                ? { ...item, images: [...item.images, ...uploadedImages] }
+                : item);
+              this.savingStories = false;
+              this.storiesMessage = `${successMessage} ${uploadedImages.length} picture(s) uploaded.`;
+              this.cdr.markForCheck();
+            },
+            error: error => {
+              this.savingStories = false;
+              this.storiesMessage = `${successMessage} Picture upload failed: ${error?.error?.error || error?.message || 'please retry.'}`;
+              this.handleAdminAuthorizationError(error);
+              this.cdr.markForCheck();
+            }
+          });
+          return;
+        }
         this.savingStories = false;
         this.storiesMessage = successMessage;
-        this.cancelStoryEdit();
         this.cdr.markForCheck();
       },
       error: error => {
@@ -848,48 +810,6 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
         this.sketchUploadMessage = error?.name === 'TimeoutError'
           ? 'Upload timed out. Check the gallery before retrying to avoid uploading the same sketch twice.'
           : error?.error?.error || 'Could not upload the sketch. Please try again.';
-        this.handleAdminAuthorizationError(error);
-        this.cdr.markForCheck();
-      }
-    });
-  }
-
-  onComicPageComicChanged(comicId: string): void {
-    this.comicPagePartId = this.hindiComics.find(comic => comic.id === comicId)?.parts[0]?.id ?? '';
-  }
-
-  onComicPageFileSelected(event: Event): void {
-    const input = event.currentTarget as HTMLInputElement;
-    this.selectedComicPageFile = input.files?.[0] ?? null;
-    this.comicPageUploadMessage = '';
-    this.comicPageUploadSucceeded = false;
-  }
-
-  uploadComicPage(): void {
-    if (!this.selectedComicPageFile || !this.comicPageComicId || !this.comicPagePartId || this.uploadingComicPage) return;
-    this.uploadingComicPage = true;
-    this.comicPageUploadMessage = '';
-    this.comicPageUploadSucceeded = false;
-    this.drawingsService.uploadComicPage(
-      this.selectedComicPageFile,
-      this.comicPageComicId,
-      this.comicPagePartId
-    ).pipe(timeout(60_000)).subscribe({
-      next: response => {
-        this.uploadingComicPage = false;
-        this.selectedComicPageFile = null;
-        if (this.comicPageUploadInput) this.comicPageUploadInput.nativeElement.value = '';
-        const comic = this.hindiComics.find(item => item.id === this.comicPageComicId);
-        const part = this.selectedComicParts.find(item => item.id === this.comicPagePartId);
-        this.comicPageUploadSucceeded = true;
-        this.comicPageUploadMessage = `Page ${response.pageNumber} uploaded to ${comic?.title}, ${part?.title}. Upload the next page to add it after this one.`;
-        this.cdr.markForCheck();
-      },
-      error: error => {
-        this.uploadingComicPage = false;
-        this.comicPageUploadMessage = error?.name === 'TimeoutError'
-          ? 'Upload timed out. Check the comic before retrying to avoid uploading the same page twice.'
-          : error?.error?.error || 'Could not upload the comic page. Please try again.';
         this.handleAdminAuthorizationError(error);
         this.cdr.markForCheck();
       }

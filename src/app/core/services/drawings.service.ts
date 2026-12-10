@@ -1,10 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, from, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { timeout } from 'rxjs/operators';
 import { STORY_LIST } from '../../pages/hindi-comics/stories';
-import type { Story } from '../../pages/hindi-comics/stories';
+import type { Story, StoryPicture } from '../../pages/hindi-comics/stories';
 
 export interface Artwork {
   title: string;
@@ -143,17 +143,68 @@ export class DrawingsService {
       } catch { /* Use the checked-in story sample when local preview data is unavailable. */ }
       return of(STORY_LIST);
     }
-    return this.http.get<Story[]>(`${this.apiBaseUrl}/api/stories`);
+    return this.http.get<Story[]>(`${this.apiBaseUrl}/api/stories`).pipe(map(stories => stories.map(story => ({
+      ...story,
+      images: story.images.map(image => ({
+        ...image,
+        src: image.src.startsWith('/api/') ? `${this.apiBaseUrl}${image.src}` : image.src
+      }))
+    }))));
   }
 
-  saveStories(stories: Story[]): Observable<{ ok: boolean }> {
+  saveStories(stories: Story[]): Observable<{ ok: boolean; stories?: Story[] }> {
     if (this.isLocalStoryPreview()) {
       localStorage.setItem('drawing-art-story-library', JSON.stringify(stories));
-      return of({ ok: true });
+      return of({ ok: true, stories });
     }
-    return this.http.put<{ ok: boolean }>(`${this.apiBaseUrl}/api/admin/stories`, { stories }, {
+    return this.http.put<{ ok: boolean; stories?: Story[] }>(`${this.apiBaseUrl}/api/admin/stories`, { stories }, {
       headers: this.adminHeaders(),
       withCredentials: true
+    }).pipe(map(response => ({
+      ...response,
+      stories: response.stories?.map(story => ({
+        ...story,
+        images: story.images.map(image => ({
+          ...image,
+          src: image.src.startsWith('/api/') ? `${this.apiBaseUrl}${image.src}` : image.src
+        }))
+      }))
+    })));
+  }
+
+  uploadStoryImages(storyId: string, files: File[]): Observable<StoryPicture[]> {
+    if (this.isLocalStoryPreview()) {
+      return from(Promise.all(files.map(file => this.fileAsDataUrl(file).then(src => ({
+        src,
+        caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Story picture'
+      })))).then(images => {
+        const stories = JSON.parse(localStorage.getItem('drawing-art-story-library') || JSON.stringify(STORY_LIST)) as Story[];
+        const story = stories.find(item => item.id === storyId);
+        if (!story) throw new Error('Save this story before uploading its pictures.');
+        story.images = [...story.images, ...images];
+        localStorage.setItem('drawing-art-story-library', JSON.stringify(stories));
+        return images;
+      }));
+    }
+
+    const formData = new FormData();
+    files.forEach(file => formData.append('images', file, file.name));
+    return this.http.post<{ ok: boolean; images: StoryPicture[] }>(
+      `${this.apiBaseUrl}/api/admin/stories/${encodeURIComponent(storyId)}/images`,
+      formData,
+      { headers: this.adminHeaders(), withCredentials: true }
+    ).pipe(map(response => response.images.map(image => ({
+      ...image,
+      src: image.src.startsWith('/api/') ? `${this.apiBaseUrl}${image.src}` : image.src
+    }))));
+  }
+
+  private fileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+      reader.readAsDataURL(file);
     });
   }
 

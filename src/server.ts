@@ -17,7 +17,7 @@ import {
   basename,
   resolve,
 } from 'node:path';
-import { readFile, writeFile, mkdir, rename, stat as statFile, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, stat as statFile, unlink, rm } from 'node:fs/promises';
 
 import { readdir } from 'node:fs/promises';
 
@@ -739,6 +739,7 @@ const defaultDataDirectory = join(process.cwd(), 'data');
 const dataDirectory = process.env['DATA_DIR'] || defaultDataDirectory;
 const uploadedDrawingsRoot = join(dataDirectory, 'drawings');
 const uploadedComicPagesRoot = join(dataDirectory, 'comics');
+const uploadedStoryImagesRoot = join(dataDirectory, 'story-images');
 const supabaseUrl = process.env['SUPABASE_URL']?.replace(/\/+$/, '');
 const supabaseServiceRoleKey = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 const supabaseAnonKey = process.env['SUPABASE_ANON_KEY'];
@@ -1292,6 +1293,36 @@ const comicPageUpload = multer({
     callback(null, true);
   }
 });
+
+const storyImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 8, fields: 0, parts: 8 },
+  fileFilter: (_req, file, callback) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
+      return;
+    }
+    callback(null, true);
+  }
+});
+
+function parseStoryImageUpload(req: express.Request, res: express.Response, next: express.NextFunction): void {
+  storyImageUpload.array('images', 8)(req, res, error => {
+    if (!error) {
+      next();
+      return;
+    }
+    if (error instanceof multer.MulterError) {
+      res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
+        error: error.code === 'LIMIT_FILE_SIZE'
+          ? 'Each story picture must be 15 MB or smaller.'
+          : 'Choose up to 8 JPG, PNG, or WebP pictures.'
+      });
+      return;
+    }
+    next(error);
+  });
+}
 
 function parseComicPageUpload(req: express.Request, res: express.Response, next: express.NextFunction): void {
   comicPageUpload.single('image')(req, res, error => {
@@ -1950,7 +1981,9 @@ function validateStoryLibrary(value: unknown): StoryLibraryEntry[] | null {
     for (const image of images) {
       if (!image || typeof image !== 'object') return null;
       const { src, caption } = image as Record<string, unknown>;
-      if (typeof src !== 'string' || !(src.startsWith('/stories/') || /^https:\/\//i.test(src))
+      const isUploadedStoryImage = typeof src === 'string'
+        && /^\/api\/stories\/images\/[a-z0-9]+(?:-[a-z0-9]+)*\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.webp$/i.test(src);
+      if (typeof src !== 'string' || !(src.startsWith('/stories/') || isUploadedStoryImage || /^https:\/\//i.test(src))
         || src.length > 2048 || typeof caption !== 'string' || !caption.trim() || caption.length > 300) return null;
       safeImages.push({ src, caption: caption.trim() });
     }
@@ -1975,6 +2008,7 @@ async function loadStoryLibrary(): Promise<StoryLibraryEntry[]> {
 
 app.get('/api/stories', async (_req, res, next) => {
   try {
+    res.setHeader('Cache-Control', 'private, no-store');
     res.json(await loadStoryLibrary());
   } catch (error) {
     next(error);
@@ -1988,9 +2022,83 @@ app.put('/api/admin/stories', requireOwner, async (req, res, next) => {
       res.status(400).json({ error: 'Stories must have unique IDs, complete text, and valid image paths.' });
       return;
     }
+    const previousStories = await loadStoryLibrary();
     await saveDataFile('story-library.json', JSON.stringify(stories, null, 2));
-    res.json({ ok: true });
+    const retainedStoryIds = new Set(stories.map(story => story.id));
+    await Promise.all(previousStories
+      .filter(story => !retainedStoryIds.has(story.id))
+      .map(story => rm(join(uploadedStoryImagesRoot, story.id), { recursive: true, force: true })));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ ok: true, stories });
   } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/admin/stories/:id/images', requireOwner, parseStoryImageUpload, async (req, res, next) => {
+  const storyId = req.params['id'];
+  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+  if (typeof storyId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(storyId) || !files.length) {
+    res.status(400).json({ error: 'Choose a story and at least one picture.' });
+    return;
+  }
+
+  try {
+    const stories = await loadStoryLibrary();
+    const story = stories.find(item => item.id === storyId);
+    if (!story) {
+      res.status(404).json({ error: 'Story not found. Save it before uploading pictures.' });
+      return;
+    }
+    if (story.images.length + files.length > 30) {
+      res.status(400).json({ error: 'A story can have up to 30 pictures.' });
+      return;
+    }
+
+    const directory = join(uploadedStoryImagesRoot, storyId);
+    await mkdir(directory, { recursive: true });
+    const images: Array<{ src: string; caption: string }> = [];
+    for (const file of files) {
+      const image = sharp(file.buffer, { limitInputPixels: 40_000_000 });
+      const metadata = await image.metadata();
+      if (!metadata.format || !['jpeg', 'png', 'webp'].includes(metadata.format)) {
+        res.status(400).json({ error: `${file.originalname} is not a valid JPG, PNG, or WebP image.` });
+        return;
+      }
+      const fileName = `${randomUUID()}.webp`;
+      await image.rotate().webp({ quality: 84 }).toFile(join(directory, fileName));
+      const caption = basename(file.originalname, extname(file.originalname)).replace(/[-_]+/g, ' ').trim().slice(0, 300) || story.title;
+      images.push({ src: `/api/stories/images/${storyId}/${fileName}`, caption });
+    }
+    story.images = [...story.images, ...images];
+    await saveDataFile('story-library.json', JSON.stringify(stories, null, 2));
+    res.status(201).json({ ok: true, images });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/stories/images/:storyId/:fileName', async (req, res, next) => {
+  const { storyId, fileName } = req.params;
+  if (typeof storyId !== 'string' || typeof fileName !== 'string'
+    || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(storyId)
+    || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.webp$/i.test(fileName)) {
+    res.status(400).json({ error: 'Invalid story picture path.' });
+    return;
+  }
+  const filePath = join(uploadedStoryImagesRoot, storyId, fileName);
+  try {
+    if (!(await statFile(filePath)).isFile()) {
+      res.status(404).json({ error: 'Story picture not found.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.type('image/webp').sendFile(filePath);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      res.status(404).json({ error: 'Story picture not found.' });
+      return;
+    }
     next(error);
   }
 });
