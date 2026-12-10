@@ -8,34 +8,35 @@
     <div class="list-heading"><span>All Stories ({{ stories.length }})</span><span>Click to Read</span></div>
     <nav class="story-list" aria-label="All stories">
       <button *ngFor="let story of stories; let i = index" type="button"
-        class="story-link" [class.active]="selectedStory.id === story.id"
-        [attr.aria-current]="selectedStory.id === story.id ? 'page' : null"
+        class="story-link" [class.active]="selectedStory?.id === story.id"
+        [attr.aria-current]="selectedStory?.id === story.id ? 'page' : null"
         (click)="selectStory(story.id)">
         <span class="story-number">{{ (i + 1).toString().padStart(2, '0') }}</span>
         <span class="story-link-copy"><strong>{{ story.title }}</strong><small>{{ story.category }} · {{ story.readTime }} min read</small></span>
       </button>
     </nav>
+    <p class="empty-stories" *ngIf="!stories.length">No stories yet. Check back soon.</p>
     <div class="sidebar-footer"><span>{{ stories.length }} Stories Available</span><span class="footer-links"><a routerLink="/" fragment="work">Home</a><a routerLink="/admin">Admin</a></span></div>
   </aside>
 
-  <article class="story-reader" aria-live="polite">
+  <article class="story-reader" aria-live="polite" *ngIf="selectedStory as story">
     <header class="story-header">
-      <div class="story-meta"><span>{{ selectedStory.category }}</span><span>{{ selectedStory.readTime }} min read</span><span>{{ selectedStory.location }}</span></div>
-      <h1>{{ selectedStory.title }}</h1>
-      <p class="story-subtitle">{{ selectedStory.subtitle }}</p>
+      <div class="story-meta"><span>{{ story.category }}</span><span>{{ story.readTime }} min read</span><span>{{ story.location }}</span></div>
+      <h1>{{ story.title }}</h1>
+      <p class="story-subtitle">{{ story.subtitle }}</p>
     </header>
 
     <section class="story-content" aria-label="Story">
-      <p *ngFor="let paragraph of selectedStory.paragraphs">{{ paragraph }}</p>
+      <p *ngFor="let paragraph of story.paragraphs">{{ paragraph }}</p>
     </section>
 
     <section class="picture-section" aria-labelledby="pictures-title">
       <div class="picture-heading">
-        <div><h2 id="pictures-title">Story Sample Images</h2><p>{{ selectedStory.images.length }} visual scenes illustrating this story (click any image to enlarge)</p></div>
-        <span class="image-count">{{ selectedStory.images.length }} {{ selectedStory.images.length === 1 ? 'Image' : 'Images' }}</span>
+        <div><h2 id="pictures-title">Story Pictures</h2><p>{{ story.images.length }} pictures for this story (click any image to enlarge)</p></div>
+        <span class="image-count">{{ story.images.length }} {{ story.images.length === 1 ? 'Image' : 'Images' }}</span>
       </div>
       <div class="picture-grid">
-        <button class="picture-card" *ngFor="let picture of selectedStory.images" type="button" (click)="enlargedImage = picture" [attr.aria-label]="'Enlarge: ' + picture.caption">
+        <button class="picture-card" *ngFor="let picture of story.images" type="button" (click)="enlargedImage = picture" [attr.aria-label]="'Enlarge: ' + picture.caption">
           <img [src]="picture.src" [alt]="picture.caption" loading="lazy" decoding="async">
           <span>{{ picture.caption }}</span>
         </button>

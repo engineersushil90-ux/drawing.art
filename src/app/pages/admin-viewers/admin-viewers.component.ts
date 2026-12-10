@@ -560,7 +560,9 @@ export class AdminViewersComponent implements OnInit, OnDestroy {
   saveStory(): void {
     if (this.savingStories) return;
     const paragraphs = this.storyParagraphsText.split(/\r?\n\s*\r?\n/).map(value => value.trim()).filter(Boolean);
-    const id = this.storyDraft.id.trim();
+    // Hindi and other non-Latin titles normalize to an empty ASCII slug. Give
+    // those stories a safe unique ID so valid title/text are not rejected.
+    const id = this.storyDraft.id.trim() || `story-${Date.now()}`;
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !this.storyDraft.title.trim() || !paragraphs.length) {
       this.storiesMessage = 'Enter a title and story text.';
       return;
