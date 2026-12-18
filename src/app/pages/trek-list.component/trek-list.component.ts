@@ -307,20 +307,11 @@ private readonly cdr =
         return recencyOrder;
       }
 
-      const numericId = (artwork: Artwork): string | undefined =>
-        artwork.title.match(/\d+/)?.[0]
-        ?? artwork.image.split(/[\\/]/).pop()?.match(/\d+/)?.[0];
-      const aNumericId = numericId(a);
-      const bNumericId = numericId(b);
+      const modifiedOrder = (Date.parse(b.modifiedAt || '') || 0) - (Date.parse(a.modifiedAt || '') || 0);
+      if (modifiedOrder !== 0) return modifiedOrder;
 
-      if (aNumericId && bNumericId) {
-        const aId = BigInt(aNumericId);
-        const bId = BigInt(bNumericId);
-
-        if (aId !== bId) {
-          return aId > bId ? -1 : 1;
-        }
-      }
+      const addedOrder = (Date.parse(b.addedAt || '') || 0) - (Date.parse(a.addedAt || '') || 0);
+      if (addedOrder !== 0) return addedOrder;
 
       return (b.date || '').localeCompare(a.date || '');
     });
