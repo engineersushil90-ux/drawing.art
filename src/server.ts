@@ -1244,6 +1244,10 @@ const imageExtensions = new Set([
 
   '.avif',
 
+  '.heic',
+
+  '.heif',
+
 ]);
 
 const artworkUploadCategories = new Map([

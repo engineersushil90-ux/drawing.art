@@ -20,7 +20,7 @@ const generatorModifiedAt = Math.max(
   (await stat(watermarkTemplatePath)).mtimeMs
 );
 const publicCategories = new Set(['PencilSketches', 'ColorArt', 'FeatureDrawing']);
-const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif']);
+const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', '.heic', '.heif']);
 const imageWidths = [480, 960];
 let generatedVariants = 0;
 const imageManifest = {};
@@ -53,11 +53,17 @@ async function optimizeImage(sourcePath, relativePath) {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
     }
 
-    const resized = await sharp(sourcePath, { limitInputPixels: 40_000_000 })
-      .rotate()
-      .resize({ width, withoutEnlargement: true })
-      .webp({ quality: 82, effort: 4 })
-      .toBuffer({ resolveWithObject: true });
+    let resized;
+    try {
+      resized = await sharp(sourcePath, { limitInputPixels: 40_000_000 })
+        .rotate()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 82, effort: 4 })
+        .toBuffer({ resolveWithObject: true });
+    } catch (error) {
+      console.warn(`Could not generate responsive variant for ${relativePath}: ${error instanceof Error ? error.message : error}`);
+      return;
+    }
     const watermark = Buffer.from(watermarkTemplate
       .replaceAll('{{WIDTH}}', String(resized.info.width))
       .replaceAll('{{HEIGHT}}', String(resized.info.height)));
@@ -117,11 +123,17 @@ async function optimizePrivateAdultImage(sourcePath, relativePath) {
   }
 
   await mkdir(outputDirectory, { recursive: true });
-  const resized = await sharp(sourcePath, { limitInputPixels: 40_000_000 })
-    .rotate()
-    .resize({ width: 960, withoutEnlargement: true })
-    .webp({ quality: 82, effort: 4 })
-    .toBuffer({ resolveWithObject: true });
+  let resized;
+  try {
+    resized = await sharp(sourcePath, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({ width: 960, withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer({ resolveWithObject: true });
+  } catch (error) {
+    console.warn(`Could not generate private responsive variant for ${relativePath}: ${error instanceof Error ? error.message : error}`);
+    return;
+  }
   const watermark = Buffer.from(watermarkTemplate
     .replaceAll('{{WIDTH}}', String(resized.info.width))
     .replaceAll('{{HEIGHT}}', String(resized.info.height)));

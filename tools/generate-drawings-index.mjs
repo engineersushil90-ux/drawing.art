@@ -32,7 +32,9 @@ const imageExtensions = new Set([
   '.png',
   '.webp',
   '.gif',
-  '.avif'
+  '.avif',
+  '.heic',
+  '.heif'
 ]);
 
 function getTimestampFromTitle(title) {
