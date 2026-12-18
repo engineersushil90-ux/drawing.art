@@ -1480,6 +1480,8 @@ interface Artwork {
 
   date?: string;
 
+  modifiedAt?: string;
+
   addedAt?: string;
 
   image: string;
@@ -1687,6 +1689,7 @@ async function scanDrawings(): Promise<Artwork[]> {
           extension
         );
       const fileInfo = await statFile(fullPath);
+      const modifiedAt = fileInfo.mtime.toISOString();
       const addedAt = getTimestampFromDrawingTitle(title) ?? fileInfo.mtime.toISOString();
 
 
@@ -1723,6 +1726,8 @@ async function scanDrawings(): Promise<Artwork[]> {
         ...(date
           ? { date }
           : {}),
+
+        modifiedAt,
 
         addedAt,
 
