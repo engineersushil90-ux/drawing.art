@@ -8,6 +8,7 @@ import {
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import convertHeic from 'heic-convert';
 
 const projectRoot = process.cwd();
 const drawingsRoot = join(projectRoot, 'public', 'drawings');
@@ -25,8 +26,16 @@ const imageWidths = [480, 960];
 let generatedVariants = 0;
 const imageManifest = {};
 
+async function getImageInput(sourcePath) {
+  if (['.heic', '.heif'].includes(extname(sourcePath).toLowerCase())) {
+    return convertHeic({ buffer: await readFile(sourcePath), format: 'JPEG', quality: 0.95 });
+  }
+  return sourcePath;
+}
+
 async function optimizeImage(sourcePath, relativePath) {
-  const metadata = await sharp(sourcePath, { limitInputPixels: 40_000_000 }).metadata();
+  const input = await getImageInput(sourcePath);
+  const metadata = await sharp(input, { limitInputPixels: 40_000_000 }).metadata();
   if (!metadata.width || !metadata.height) {
     console.log(`Skipping responsive variants for unsupported image: ${relativePath}`);
     return;
@@ -55,7 +64,7 @@ async function optimizeImage(sourcePath, relativePath) {
 
     let resized;
     try {
-      resized = await sharp(sourcePath, { limitInputPixels: 40_000_000 })
+      resized = await sharp(input, { limitInputPixels: 40_000_000 })
         .rotate()
         .resize({ width, withoutEnlargement: true })
         .webp({ quality: 82, effort: 4 })
@@ -105,7 +114,8 @@ async function scanDirectory(directory, relativeDirectory = '') {
 }
 
 async function optimizePrivateAdultImage(sourcePath, relativePath) {
-  const metadata = await sharp(sourcePath, { limitInputPixels: 40_000_000 }).metadata();
+  const input = await getImageInput(sourcePath);
+  const metadata = await sharp(input, { limitInputPixels: 40_000_000 }).metadata();
   if (!metadata.width || !metadata.height) return;
 
   const sourceInfo = await stat(sourcePath);
@@ -125,7 +135,7 @@ async function optimizePrivateAdultImage(sourcePath, relativePath) {
   await mkdir(outputDirectory, { recursive: true });
   let resized;
   try {
-    resized = await sharp(sourcePath, { limitInputPixels: 40_000_000 })
+    resized = await sharp(input, { limitInputPixels: 40_000_000 })
       .rotate()
       .resize({ width: 960, withoutEnlargement: true })
       .webp({ quality: 82, effort: 4 })

@@ -17,7 +17,7 @@ import { DrawingsService } from '../../core/services/drawings.service';
       <section class="request-card" aria-labelledby="request-title">
         <p class="eyebrow">Commission request</p>
         <h2 id="request-title">Request a custom drawing</h2>
-        <p>Tell us what you have in mind. You can attach one JPG, PNG, or WebP reference image (up to 5 MB).</p>
+        <p>Tell us what you have in mind. You can attach one JPG, PNG, WebP, or HEIC reference image (up to 5 MB).</p>
 
         <form (ngSubmit)="submitRequest()" #requestForm="ngForm" novalidate>
           <label>
@@ -49,7 +49,7 @@ import { DrawingsService } from '../../core/services/drawings.service';
             <input
               #referenceInput
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               (change)="onReferenceSelected($event)"
             >
           </label>
@@ -177,10 +177,11 @@ export class ContactComponent implements OnDestroy {
     this.requestError = false;
 
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type)
+      && !/\.hei[cf]$/i.test(file.name)) {
       input.value = '';
       this.clearReferenceImage();
-      this.showError('Choose a JPG, PNG, or WebP image.');
+      this.showError('Choose a JPG, PNG, WebP, or HEIC image.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {

@@ -2,6 +2,8 @@ import express from 'express';
 import type { Dirent } from 'node:fs';
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import sharp from 'sharp';
+// @ts-ignore heic-convert does not publish TypeScript declarations.
+import convertHeic from 'heic-convert';
 import multer from 'multer';
 
 // Image previews are generated on demand. Keep libvips' worker pool and decoded
@@ -28,6 +30,31 @@ const browserDistFolder =
 
 const app = express();
 app.set('trust proxy', 1);
+
+async function getSharpImageInput(imagePath: string): Promise<string | Buffer> {
+  if (!['.heic', '.heif'].includes(extname(imagePath).toLowerCase())) return imagePath;
+  return convertHeic({ buffer: await readFile(imagePath), format: 'JPEG', quality: 0.95 });
+}
+
+function acceptsUploadedImage(mimetype: string, originalName: string): boolean {
+  return ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(mimetype)
+    || ['.heic', '.heif', '.jpg', '.jpeg', '.png'].includes(extname(originalName).toLowerCase());
+}
+
+function normalizeHeicUploads(req: express.Request, res: express.Response, next: express.NextFunction): void {
+  const files = [
+    ...(req.file ? [req.file] : []),
+    ...(Array.isArray(req.files) ? req.files : [])
+  ];
+  Promise.all(files.map(async file => {
+    if (!['.heic', '.heif'].includes(extname(file.originalname).toLowerCase())) return;
+    file.buffer = await convertHeic({ buffer: file.buffer, format: 'JPEG', quality: 0.95 });
+    file.mimetype = 'image/jpeg';
+    file.originalname = `${basename(file.originalname, extname(file.originalname))}.jpeg`;
+  })).then(() => next()).catch(() => {
+    res.status(400).json({ error: 'The HEIC image could not be decoded. Please upload a valid HEIC photo.' });
+  });
+}
 
 const allowedApiOrigins = new Set([
   'https://smarttraffic.in',
@@ -599,7 +626,7 @@ async function getBlurredPreview(imagePath: string): Promise<Buffer> {
   const cacheKey = `${imagePath}:${fileInfo.mtimeMs}`;
   let preview = blurredPreviewCache.get(cacheKey);
   if (!preview) {
-    preview = sharp(imagePath)
+    preview = sharp(await getSharpImageInput(imagePath))
       .rotate()
       .resize({ width: 720, withoutEnlargement: true })
       .blur(36)
@@ -669,7 +696,7 @@ async function renderWatermarkedImage(imagePath: string, width: number): Promise
     }
   }
 
-  const { data, info } = await sharp(imagePath)
+  const { data, info } = await sharp(await getSharpImageInput(imagePath))
     .rotate()
     .resize({ width, withoutEnlargement: true })
     .toBuffer({ resolveWithObject: true });
@@ -1260,7 +1287,7 @@ const artworkUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 2, fieldSize: 100, parts: 3 },
   fileFilter: (_req, file, callback) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+    if (!acceptsUploadedImage(file.mimetype, file.originalname)) {
       callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
       return;
     }
@@ -1271,14 +1298,14 @@ const artworkUpload = multer({
 function parseArtworkUpload(req: express.Request, res: express.Response, next: express.NextFunction): void {
   artworkUpload.single('image')(req, res, error => {
     if (!error) {
-      next();
+      normalizeHeicUploads(req, res, next);
       return;
     }
     if (error instanceof multer.MulterError) {
       res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
         error: error.code === 'LIMIT_FILE_SIZE'
           ? 'Images must be 15 MB or smaller.'
-          : 'Upload one JPG, PNG, or WebP image.'
+          : 'Upload one JPG, PNG, WebP, or HEIC image.'
       });
       return;
     }
@@ -1290,7 +1317,7 @@ const comicPageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 2, fieldSize: 100, parts: 3 },
   fileFilter: (_req, file, callback) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+    if (!acceptsUploadedImage(file.mimetype, file.originalname)) {
       callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
       return;
     }
@@ -1302,7 +1329,7 @@ const storyImageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024, files: 8, fields: 0, parts: 8 },
   fileFilter: (_req, file, callback) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+    if (!acceptsUploadedImage(file.mimetype, file.originalname)) {
       callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
       return;
     }
@@ -1313,14 +1340,14 @@ const storyImageUpload = multer({
 function parseStoryImageUpload(req: express.Request, res: express.Response, next: express.NextFunction): void {
   storyImageUpload.array('images', 8)(req, res, error => {
     if (!error) {
-      next();
+      normalizeHeicUploads(req, res, next);
       return;
     }
     if (error instanceof multer.MulterError) {
       res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
         error: error.code === 'LIMIT_FILE_SIZE'
           ? 'Each story picture must be 15 MB or smaller.'
-          : 'Choose up to 8 JPG, PNG, or WebP pictures.'
+          : 'Choose up to 8 JPG, PNG, WebP, or HEIC pictures.'
       });
       return;
     }
@@ -1331,14 +1358,14 @@ function parseStoryImageUpload(req: express.Request, res: express.Response, next
 function parseComicPageUpload(req: express.Request, res: express.Response, next: express.NextFunction): void {
   comicPageUpload.single('image')(req, res, error => {
     if (!error) {
-      next();
+      normalizeHeicUploads(req, res, next);
       return;
     }
     if (error instanceof multer.MulterError) {
       res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
         error: error.code === 'LIMIT_FILE_SIZE'
           ? 'Comic pages must be 15 MB or smaller.'
-          : 'Upload one JPG, PNG, or WebP comic page.'
+          : 'Upload one JPG, PNG, WebP, or HEIC comic page.'
       });
       return;
     }
@@ -1825,7 +1852,7 @@ app.post('/api/admin/drawings', requireOwner, (req, res, next) => {
   try {
     metadata = await sharp(uploadedFile.buffer, { limitInputPixels: 40_000_000 }).metadata();
   } catch {
-    res.status(400).json({ error: 'The image file could not be read. Upload a valid JPG, PNG, or WebP image.' });
+    res.status(400).json({ error: 'The image file could not be read. Upload a valid JPG, PNG, WebP, or HEIC image.' });
     return;
   }
   const extension = metadata.format === 'jpeg'
@@ -1842,7 +1869,7 @@ app.post('/api/admin/drawings', requireOwner, (req, res, next) => {
     || metadata.width * metadata.height > 40_000_000
     || (metadata.pages || 1) > 1
   ) {
-    res.status(400).json({ error: 'The image must be a single-frame JPG, PNG, or WebP under 40 megapixels.' });
+    res.status(400).json({ error: 'The image must be a single-frame JPG, PNG, WebP, or HEIC under 40 megapixels.' });
     return;
   }
   try {
@@ -2104,7 +2131,7 @@ app.post('/api/admin/stories/:id/images', requireOwner, parseStoryImageUpload, a
       const image = sharp(file.buffer, { limitInputPixels: 40_000_000 });
       const metadata = await image.metadata();
       if (!metadata.format || !['jpeg', 'png', 'webp'].includes(metadata.format)) {
-        res.status(400).json({ error: `${file.originalname} is not a valid JPG, PNG, or WebP image.` });
+        res.status(400).json({ error: `${file.originalname} is not a valid JPG, PNG, WebP, or HEIC image.` });
         return;
       }
       const fileName = `${randomUUID()}.webp`;
@@ -2243,7 +2270,7 @@ app.post('/api/admin/hindi-comics/pages', requireOwner, (req, res, next) => {
       || metadata.width * metadata.height > 40_000_000
       || (metadata.pages || 1) > 1
     ) {
-      res.status(400).json({ error: 'The comic page must be a single-frame JPG, PNG, or WebP under 40 megapixels.' });
+      res.status(400).json({ error: 'The comic page must be a single-frame JPG, PNG, WebP, or HEIC under 40 megapixels.' });
       return;
     }
     optimizedImage = await sharp(req.file.buffer, { limitInputPixels: 40_000_000 })
@@ -2377,7 +2404,7 @@ const customDrawingRequestUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5, fieldSize: 8 * 1024, parts: 6 },
   fileFilter: (_req, file, callback) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+    if (!acceptsUploadedImage(file.mimetype, file.originalname)) {
       callback(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
       return;
     }
@@ -2413,7 +2440,7 @@ function parseCustomDrawingRequestUpload(
 ): void {
   customDrawingRequestUpload.single('referenceImage')(req, res, error => {
     if (!error) {
-      next();
+      normalizeHeicUploads(req, res, next);
       return;
     }
     if (error instanceof multer.MulterError) {
@@ -2421,7 +2448,7 @@ function parseCustomDrawingRequestUpload(
       res.status(tooLarge ? 413 : 400).json({
         error: tooLarge
           ? 'The reference image must be 5 MB or smaller.'
-          : 'Upload one JPG, PNG, or WebP reference image.'
+          : 'Upload one JPG, PNG, WebP, or HEIC reference image.'
       });
       return;
     }
@@ -2478,7 +2505,7 @@ app.post('/api/custom-drawing-requests', (req, res, next) => {
         || metadata.width * metadata.height > 40_000_000
         || (metadata.pages || 1) > 1
       ) {
-        res.status(400).json({ error: 'The reference image must be a valid JPG, PNG, or WebP image.' });
+        res.status(400).json({ error: 'The reference image must be a valid JPG, PNG, WebP, or HEIC image.' });
         return;
       }
       optimizedReference = await sharp(req.file.buffer, { limitInputPixels: 40_000_000 })

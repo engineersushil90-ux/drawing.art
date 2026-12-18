@@ -170,7 +170,7 @@ import type { Story } from '../hindi-comics/stories';
 
         <section *ngIf="authenticated" class="sketch-upload" aria-labelledby="sketch-upload-title">
           <h2 id="sketch-upload-title">Upload a sketch</h2>
-          <p class="description">Choose a collection and upload a JPG, PNG, or WebP image (15 MB max).</p>
+          <p class="description">Choose a collection and upload a JPG, PNG, WebP, or HEIC image (15 MB max).</p>
           <form (ngSubmit)="uploadSketch()">
             <label>
               Collection
@@ -189,7 +189,7 @@ import type { Story } from '../hindi-comics/stories';
               <input
                 #sketchUploadInput
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                 (change)="onSketchFileSelected($event)"
                 required
               >
@@ -250,7 +250,7 @@ import type { Story } from '../hindi-comics/stories';
             <h3>{{ storyEditingId ? 'Edit story' : 'Add a story' }}</h3>
             <label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" (ngModelChange)="updateStoryId()" maxlength="160" required></label>
             <label>Story text<textarea name="storyParagraphs" [(ngModel)]="storyParagraphsText" rows="12" required></textarea></label>
-            <label>Pictures for this story <small>Choose images to attach uniquely to this story.</small><input #storyImagesInput name="storyImages" type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="onStoryImagesSelected($event)"></label>
+            <label>Pictures for this story <small>Choose images to attach uniquely to this story.</small><input #storyImagesInput name="storyImages" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple (change)="onStoryImagesSelected($event)"></label>
             <p *ngIf="selectedStoryImages.length" class="description">{{ selectedStoryImages.length }} picture(s) ready to upload</p>
             <div class="story-form-actions">
               <button type="submit" [disabled]="savingStories">{{ savingStories ? 'Saving…' : storyEditingId ? 'Save changes' : 'Add story' }}</button>

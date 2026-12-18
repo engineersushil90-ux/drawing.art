@@ -295,6 +295,18 @@ private readonly cdr =
         if (likesOrder !== 0) return likesOrder;
       }
 
+      const recency = (artwork: Artwork): number => Math.max(
+        Date.parse(`${artwork.date || ''}T00:00:00.000Z`) || 0,
+        Date.parse(artwork.modifiedAt || '') || 0,
+        Date.parse(artwork.addedAt || '') || 0
+      );
+
+      const recencyOrder = recency(b) - recency(a);
+
+      if (recencyOrder !== 0) {
+        return recencyOrder;
+      }
+
       const numericId = (artwork: Artwork): string | undefined =>
         artwork.title.match(/\d+/)?.[0]
         ?? artwork.image.split(/[\\/]/).pop()?.match(/\d+/)?.[0];
@@ -308,18 +320,6 @@ private readonly cdr =
         if (aId !== bId) {
           return aId > bId ? -1 : 1;
         }
-      }
-
-      const recency = (artwork: Artwork): number => Math.max(
-        Date.parse(`${artwork.date || ''}T00:00:00.000Z`) || 0,
-        Date.parse(artwork.modifiedAt || '') || 0,
-        Date.parse(artwork.addedAt || '') || 0
-      );
-
-      const recencyOrder = recency(b) - recency(a);
-
-      if (recencyOrder !== 0) {
-        return recencyOrder;
       }
 
       return (b.date || '').localeCompare(a.date || '');
